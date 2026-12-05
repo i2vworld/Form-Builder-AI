@@ -1,6 +1,8 @@
 package com.generalform.controller;
 
 import com.generalform.dto.EsiEmailResult;
+import com.generalform.dto.EmailSendReportDto;
+import com.generalform.entity.EmailSendReport;
 import com.generalform.service.EsiEmailService;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.http.ResponseEntity;
@@ -45,5 +47,27 @@ public class EsiEmailController {
             log.error("[ESI-CONTROLLER] error: {}", e.getMessage(), e);
             return ResponseEntity.internalServerError().build();
         }
+    }
+
+    @GetMapping("/send-reports")
+    public ResponseEntity<List<EmailSendReportDto>> getSendReports() {
+        List<EmailSendReportDto> reports = esiEmailService.getSendReports().stream()
+                .map(this::toDto)
+                .toList();
+        return ResponseEntity.ok(reports);
+    }
+
+    private EmailSendReportDto toDto(EmailSendReport report) {
+        return EmailSendReportDto.builder()
+                .id(report.getId())
+                .reportType(report.getReportType())
+                .totalRows(report.getTotalRows())
+                .emailsSent(report.getEmailsSent())
+                .failedCount(report.getFailedCount())
+                .skippedNoEmail(report.getSkippedNoEmail())
+                .filesAttachedCount(report.getFilesAttachedCount())
+                .detailsJson(report.getDetailsJson())
+                .createdAt(report.getCreatedAt())
+                .build();
     }
 }

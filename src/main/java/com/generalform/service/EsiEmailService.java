@@ -2,6 +2,10 @@ package com.generalform.service;
 
 import com.generalform.dto.EsiEmailDetail;
 import com.generalform.dto.EsiEmailResult;
+import com.generalform.entity.EmailSendReport;
+import com.generalform.repository.EmailSendReportRepository;
+import com.fasterxml.jackson.core.JsonProcessingException;
+import com.fasterxml.jackson.databind.ObjectMapper;
 import jakarta.mail.internet.MimeMessage;
 import lombok.extern.slf4j.Slf4j;
 import org.apache.poi.ss.usermodel.*;
@@ -23,6 +27,8 @@ public class EsiEmailService {
 
     private final JavaMailSender mailSender;
     private final TemplateEngine templateEngine;
+    private final EmailSendReportRepository sendReportRepository;
+    private final ObjectMapper objectMapper;
 
     @Value("${app.email.from:i2v.consulting.helpdesk@gmail.com}")
     private String fromEmail;
@@ -30,9 +36,12 @@ public class EsiEmailService {
     @Value("${app.esi-form-url:https://i2v-adhyhgbnargpfegb.southindia-01.azurewebsites.net/Response/e97e78ec-95f0-407c-96e8-b20d147ca8a8}")
     private String formUrl;
 
-    public EsiEmailService(JavaMailSender mailSender, TemplateEngine templateEngine) {
+    public EsiEmailService(JavaMailSender mailSender, TemplateEngine templateEngine,
+                           EmailSendReportRepository sendReportRepository, ObjectMapper objectMapper) {
         this.mailSender = mailSender;
         this.templateEngine = templateEngine;
+        this.sendReportRepository = sendReportRepository;
+        this.objectMapper = objectMapper;
     }
 
     public EsiEmailResult sendEsiEmails(MultipartFile excelFile,
@@ -101,7 +110,7 @@ public class EsiEmailService {
             }
         }
 
-        return EsiEmailResult.builder()
+        EsiEmailResult result = EsiEmailResult.builder()
                 .totalRows(totalRows)
                 .emailsSent(sent)
                 .failed(failed)
@@ -109,6 +118,24 @@ public class EsiEmailService {
                 .filesAttachedCount(filesAttached)
                 .details(details)
                 .build();
+        persistSendReport(result);
+        return result;
+    }
+
+    public List<EmailSendReport> getSendReports() {
+        return sendReportRepository.findByReportTypeOrderByCreatedAtDesc("ESI");
+    }
+
+    private void persistSendReport(EsiEmailResult result) throws JsonProcessingException {
+        sendReportRepository.save(EmailSendReport.builder()
+                .reportType("ESI")
+                .totalRows(result.getTotalRows())
+                .emailsSent(result.getEmailsSent())
+                .failedCount(result.getFailed())
+                .skippedNoEmail(result.getSkippedNoEmail())
+                .filesAttachedCount(result.getFilesAttachedCount())
+                .detailsJson(objectMapper.writeValueAsString(result.getDetails()))
+                .build());
     }
 
     private MultipartFile findFileForEmployee(String employeeId, Map<String, MultipartFile> fileMap) {

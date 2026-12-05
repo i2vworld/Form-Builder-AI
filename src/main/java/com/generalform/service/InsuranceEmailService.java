@@ -2,6 +2,10 @@ package com.generalform.service;
 
 import com.generalform.dto.InsuranceEmailDetail;
 import com.generalform.dto.InsuranceEmailResult;
+import com.generalform.entity.EmailSendReport;
+import com.generalform.repository.EmailSendReportRepository;
+import com.fasterxml.jackson.core.JsonProcessingException;
+import com.fasterxml.jackson.databind.ObjectMapper;
 import jakarta.mail.internet.MimeMessage;
 import lombok.extern.slf4j.Slf4j;
 import org.apache.poi.ss.usermodel.*;
@@ -23,6 +27,8 @@ public class InsuranceEmailService {
 
     private final JavaMailSender mailSender;
     private final TemplateEngine templateEngine;
+    private final EmailSendReportRepository sendReportRepository;
+    private final ObjectMapper objectMapper;
 
     @Value("${app.email.from:noreply@i2vworld.com}")
     private String fromEmail;
@@ -30,9 +36,12 @@ public class InsuranceEmailService {
     @Value("${app.form-url:https://i2v-adhyhgbnargpfegb.southindia-01.azurewebsites.net/Response/e97e78ec-95f0-407c-96e8-b20d147ca8a8}")
     private String formUrl;
 
-    public InsuranceEmailService(JavaMailSender mailSender, TemplateEngine templateEngine) {
+    public InsuranceEmailService(JavaMailSender mailSender, TemplateEngine templateEngine,
+                                 EmailSendReportRepository sendReportRepository, ObjectMapper objectMapper) {
         this.mailSender = mailSender;
         this.templateEngine = templateEngine;
+        this.sendReportRepository = sendReportRepository;
+        this.objectMapper = objectMapper;
     }
 
     public InsuranceEmailResult sendInsuranceEmails(MultipartFile excelFile,
@@ -101,7 +110,7 @@ public class InsuranceEmailService {
             }
         }
 
-        return InsuranceEmailResult.builder()
+        InsuranceEmailResult result = InsuranceEmailResult.builder()
                 .totalRows(totalRows)
                 .emailsSent(sent)
                 .failed(failed)
@@ -109,6 +118,24 @@ public class InsuranceEmailService {
                 .filesAttachedCount(filesAttached)
                 .details(details)
                 .build();
+        persistSendReport(result);
+        return result;
+    }
+
+    public List<EmailSendReport> getSendReports() {
+        return sendReportRepository.findByReportTypeOrderByCreatedAtDesc("INSURANCE");
+    }
+
+    private void persistSendReport(InsuranceEmailResult result) throws JsonProcessingException {
+        sendReportRepository.save(EmailSendReport.builder()
+                .reportType("INSURANCE")
+                .totalRows(result.getTotalRows())
+                .emailsSent(result.getEmailsSent())
+                .failedCount(result.getFailed())
+                .skippedNoEmail(result.getSkippedNoEmail())
+                .filesAttachedCount(result.getFilesAttachedCount())
+                .detailsJson(objectMapper.writeValueAsString(result.getDetails()))
+                .build());
     }
 
     private MultipartFile findFileForEmployee(String employeeId, Map<String, MultipartFile> fileMap) {

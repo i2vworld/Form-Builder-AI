@@ -4,6 +4,7 @@ import com.generalform.dto.FileAttachmentResponse;
 import com.generalform.dto.FormSubmissionRequest;
 import com.generalform.dto.FormSubmissionResponse;
 import com.generalform.dto.ImportResult;
+import com.generalform.dto.SubmissionEmailPayload;
 import com.generalform.entity.FileAttachment;
 import com.generalform.entity.FormSubmission;
 import com.generalform.entity.FormTemplate;
@@ -21,6 +22,8 @@ import org.apache.poi.ss.usermodel.*;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.support.TransactionSynchronization;
+import org.springframework.transaction.support.TransactionSynchronizationManager;
 import org.springframework.web.multipart.MultipartFile;
 import org.springframework.web.server.ResponseStatusException;
 
@@ -39,6 +42,7 @@ public class FormSubmissionService {
     private final FormTemplateRepository templateRepository;
     private final FileAttachmentRepository fileAttachmentRepository;
     private final FormExportConfigRepository exportConfigRepository;
+    private final SubmissionEmailService submissionEmailService;
 
     public FormSubmissionResponse submit(UUID formTemplateId, FormSubmissionRequest request) {
         FormTemplate template = templateRepository.findById(formTemplateId)
@@ -55,6 +59,7 @@ public class FormSubmissionService {
             .submittedBy(request.getSubmittedBy())
             .build();
         submission = submissionRepository.save(submission);
+        dispatchSubmissionEmail(template, submission, false);
 
         return toResponse(submission);
     }
@@ -129,7 +134,32 @@ public class FormSubmissionService {
         submission.setSubmittedAt(LocalDateTime.now());
         submission = submissionRepository.save(submission);
 
+        FormTemplate template = templateRepository.findById(formTemplateId).orElse(null);
+        if (template != null) dispatchSubmissionEmail(template, submission, true);
+
         return toResponse(submission);
+    }
+
+    private void dispatchSubmissionEmail(FormTemplate template, FormSubmission submission, boolean update) {
+        SubmissionEmailPayload payload = new SubmissionEmailPayload(
+            template.getId(),
+            submission.getId(),
+            template.getName(),
+            template.getSchemaJson(),
+            submission.getSubmissionData(),
+            submission.getSubmittedBy(),
+            submission.getSubmittedAt(),
+            update);
+        if (!TransactionSynchronizationManager.isSynchronizationActive()) {
+            submissionEmailService.send(payload);
+            return;
+        }
+        TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
+            @Override
+            public void afterCommit() {
+                submissionEmailService.send(payload);
+            }
+        });
     }
 
     public void deleteSubmission(UUID formTemplateId, UUID submissionId) {

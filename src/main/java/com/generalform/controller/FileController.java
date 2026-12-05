@@ -13,20 +13,21 @@ import com.fasterxml.jackson.core.type.TypeReference;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
-import org.springframework.core.io.ByteArrayResource;
 import org.springframework.core.io.Resource;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
+import org.springframework.web.servlet.mvc.method.annotation.StreamingResponseBody;
 import org.springframework.web.bind.annotation.*;
 import org.springframework.web.multipart.MultipartFile;
 
-import java.io.ByteArrayOutputStream;
+import java.io.FilterOutputStream;
 import java.io.IOException;
 import java.io.InputStream;
 import java.net.URLEncoder;
 import java.nio.charset.StandardCharsets;
 import java.util.*;
+import java.util.concurrent.atomic.AtomicInteger;
 import java.util.zip.ZipEntry;
 import java.util.zip.ZipOutputStream;
 
@@ -84,7 +85,7 @@ public class FileController {
 
     @PostMapping("/upload/{submissionId}")
     public ResponseEntity<?> uploadFile(
-            @PathVariable UUID submissionId,
+            @PathVariable("submissionId") UUID submissionId,
             @RequestParam("file") MultipartFile file,
             @RequestParam(value = "fieldName", required = false) String fieldName) {
         try {
@@ -102,8 +103,8 @@ public class FileController {
                 folderName = rootFolder;
             }
 
-            log.info("uploadToSubmission submissionId={} uniqueKey={} fieldName={} folderName={} file={} size={}",
-                submissionId, uniqueKey, fieldName, folderName, file.getOriginalFilename(), file.getSize());
+            log.info("uploadToSubmission submissionId={} fieldName={} file={} size={}",
+                submissionId, fieldName, file.getOriginalFilename(), file.getSize());
 
             SasUrlResponse response = storageService.uploadFile(file, resolveContainerName(submissionId), folderName);
 
@@ -118,7 +119,7 @@ public class FileController {
 
             submissionService.addAttachment(submissionId, attachment);
 
-            log.info("uploadToSubmission success submissionId={} blobUrl={}", submissionId, response.getBlobUrl());
+            log.info("uploadToSubmission success submissionId={} fieldName={}", submissionId, fieldName);
             return ResponseEntity.ok(response);
         } catch (Exception e) {
             log.error("uploadToSubmission failed submissionId={} fieldName={} file={}", submissionId, fieldName, file.getOriginalFilename(), e);
@@ -252,101 +253,157 @@ public class FileController {
     }
 
     @GetMapping("/download/{submissionId}")
-    public ResponseEntity<Resource> downloadAll(@PathVariable UUID submissionId,
-                                                 @RequestParam(value = "name", required = false) String zipName) throws IOException {
+    public ResponseEntity<StreamingResponseBody> downloadAll(@PathVariable("submissionId") UUID submissionId,
+                                                              @RequestParam(value = "name", required = false) String zipName) {
         List<FileAttachment> attachments = fileAttachmentRepository.findBySubmissionId(submissionId);
-        log.info("downloadAll submissionId={} attachments={} zipName={}", submissionId, attachments.size(), zipName);
 
-        Set<String> seenNames = new HashSet<>();
-        ByteArrayOutputStream baos = new ByteArrayOutputStream();
-        int fileCount = 0;
-
-        try (ZipOutputStream zos = new ZipOutputStream(baos)) {
-
-            for (FileAttachment att : attachments) {
-                log.info("downloadAll loading attachment blobUrl={}", att.getBlobUrl());
-                Resource resource = storageService.loadFile(att.getBlobUrl());
-                if (resource == null || !resource.exists()) {
-                    log.warn("downloadAll attachment not found: {}", att.getBlobUrl());
-                    continue;
-                }
-                String entryName = deduplicate(att.getFileName(), seenNames);
-                zos.putNextEntry(new ZipEntry(entryName));
-                try (InputStream is = resource.getInputStream()) {
-                    byte[] buf = new byte[8192];
-                    int len;
-                    while ((len = is.read(buf)) > 0) {
-                        zos.write(buf, 0, len);
-                    }
-                }
-                zos.closeEntry();
-                fileCount++;
-                log.info("downloadAll added attachment: {}", att.getFileName());
-            }
-
-            Optional<FormSubmission> subOpt = formSubmissionRepository.findById(submissionId);
-            if (subOpt.isPresent()) {
-                try {
-                    Map<String, Object> data = objectMapper.readValue(
-                        subOpt.get().getSubmissionData(),
-                        new TypeReference<Map<String, Object>>() {});
-                    for (Map.Entry<String, Object> entry : data.entrySet()) {
-                        Object val = entry.getValue();
-                        if (val instanceof String s && isFileUrl(s)) {
-                            log.info("downloadAll loading field {} = {}", entry.getKey(), s);
-                            Resource resource = storageService.loadFile(s);
-                            if (resource == null || !resource.exists()) {
-                                log.warn("downloadAll field file not found: {} key={}", s, entry.getKey());
-                                continue;
-                            }
-                            String fname = s.substring(s.lastIndexOf('/') + 1);
-                            int qIdx = fname.indexOf('?');
-                            if (qIdx > 0) fname = fname.substring(0, qIdx);
-                            if (fname.isEmpty()) fname = "file_" + fileCount;
-                            String entryName = deduplicate(fname, seenNames);
-                            zos.putNextEntry(new ZipEntry(entryName));
-                            try (InputStream is = resource.getInputStream()) {
-                                byte[] buf = new byte[8192];
-                                int len;
-                                while ((len = is.read(buf)) > 0) {
-                                    zos.write(buf, 0, len);
-                                }
-                            }
-                            zos.closeEntry();
-                            fileCount++;
-                            log.info("downloadAll added field file: {} key={}", fname, entry.getKey());
-                        }
-                    }
-                } catch (Exception e) {
-                    log.warn("Failed to parse submissionData for submission {}", submissionId, e);
-                }
-            }
-        }
-
-        if (fileCount == 0) {
-            log.warn("downloadAll no files found for submission {}", submissionId);
+        Optional<FormSubmission> subOpt = formSubmissionRepository.findById(submissionId);
+        if (subOpt.isEmpty()) {
+            log.warn("downloadAll submission not found: {}", submissionId);
             return ResponseEntity.notFound().build();
         }
-        log.info("downloadAll zipped {} files for submission {}", fileCount, submissionId);
+        UUID formTemplateId = subOpt.get().getFormTemplateId();
+        FormTemplate template = formTemplateRepository.findById(formTemplateId).orElse(null);
 
-        if (fileCount == 1) {
-            byte[] bytes = baos.toByteArray();
-            ByteArrayResource resource = new ByteArrayResource(bytes);
-            String singleName = seenNames.isEmpty() ? "download" : seenNames.iterator().next();
-            return ResponseEntity.ok()
-                .contentType(MediaType.APPLICATION_OCTET_STREAM)
-                .header(HttpHeaders.CONTENT_DISPOSITION, "attachment; filename=\"" + URLEncoder.encode(singleName, StandardCharsets.UTF_8) + "\"")
-                .body(resource);
+        // Parse schema to determine step structure and field-to-step mapping
+        String schemaJson = template != null ? template.getSchemaJson() : null;
+        Map<String, String> fieldIdToStep = new HashMap<>(); // fieldId -> stepTitle
+        List<String> stepTitles = new ArrayList<>();
+
+        if (schemaJson != null && !schemaJson.isBlank()) {
+            try {
+                Map<String, Object> schema = new ObjectMapper().readValue(schemaJson, new TypeReference<Map<String, Object>>() {});
+                // Check for steps key
+                if (schema.containsKey("steps")) {
+                    List<Map<String, Object>> steps = (List<Map<String, Object>>) schema.get("steps");
+                    if (steps != null && !steps.isEmpty()) {
+                        for (Map<String, Object> step : steps) {
+                            String stepTitle = (String) (step.get("title") != null ? step.get("title") : step.get("id"));
+                            if (stepTitle != null && !stepTitle.isBlank()) {
+                                stepTitles.add(stepTitle);
+                                List<Map<String, Object>> fields = (List<Map<String, Object>>) step.get("fields");
+                                collectFieldSteps(fields, stepTitle, fieldIdToStep);
+                            }
+                        }
+                    }
+                }
+                // If no "steps" key but has "fields" at top level, treat as single step
+                else if (schema.containsKey("fields")) {
+                    stepTitles.add("Details");
+                    collectFieldSteps((List<Map<String, Object>>) schema.get("fields"), "Details", fieldIdToStep);
+                }
+            } catch (Exception e) {
+                log.warn("Failed to parse schema for downloadAll submission {}", submissionId, e);
+                // Fall through - stepTitles will remain empty, will use "Details" below
+            }
+        }
+        // If no steps found in schema, use "Details" folder
+        if (stepTitles.isEmpty()) {
+            stepTitles.add("Details");
+            fieldIdToStep = new HashMap<>();
         }
 
-        ByteArrayResource resource = new ByteArrayResource(baos.toByteArray());
+        Map<String, String> fieldSteps = Map.copyOf(fieldIdToStep);
+        List<String> steps = List.copyOf(stepTitles);
+        Map<String, Object> submissionData = Map.of();
+        if (subOpt.isPresent()) {
+            try {
+                submissionData = new ObjectMapper().readValue(
+                    subOpt.get().getSubmissionData(),
+                    new TypeReference<Map<String, Object>>() {});
+            } catch (Exception e) {
+                log.warn("Failed to parse submissionData for submission {}", submissionId, e);
+            }
+        }
+        Map<String, Object> fileData = submissionData;
+        StreamingResponseBody zipStream = outputStream -> {
+            AtomicInteger fileCount = new AtomicInteger();
+            Set<String> seenNames = new HashSet<>();
+            Set<String> seenFiles = new HashSet<>();
+            try (ZipOutputStream zos = new ZipOutputStream(new FilterOutputStream(outputStream) {
+                @Override
+                public void close() throws IOException {
+                    flush(); // The servlet container owns the response stream.
+                }
+            })) {
+                for (FileAttachment att : attachments) {
+                    String blobUrl = att.getBlobUrl();
+                    String fieldId = att.getFieldName();
+                    String fileName = att.getFileName() != null ? att.getFileName() : "file";
+                    if (blobUrl == null || blobUrl.isBlank()) {
+                        log.warn("downloadAll attachment has no storage URL fieldName={} fileName={}", fieldId, fileName);
+                        continue;
+                    }
+                    if (!seenFiles.add(fileIdentity(blobUrl))) continue;
+
+                    log.info("downloadAll loading attachment fileName={} fieldName={}", fileName, fieldId);
+                    String stepForAtt = fieldId == null ? steps.get(0) : fieldSteps.getOrDefault(fieldId, steps.get(0));
+                    String cleanFname = fileName.replaceAll("[^a-zA-Z0-9._-]", "_");
+                    String entryPath = deduplicate(sanitizePath(stepForAtt) + "/" + cleanFname, seenNames);
+                    try (InputStream is = storageService.openFileStream(blobUrl)) {
+                        if (is == null) {
+                            log.warn("downloadAll attachment not found fieldName={} fileName={}", fieldId, fileName);
+                            continue;
+                        }
+                        zos.putNextEntry(new ZipEntry(entryPath));
+                        is.transferTo(zos);
+                    }
+                    zos.closeEntry();
+                    fileCount.incrementAndGet();
+                }
+
+                for (Map.Entry<String, Object> entry : fileData.entrySet()) {
+                    Object value = entry.getValue();
+                    String fieldId = entry.getKey();
+                    if (!(value instanceof String fileUrl) || !isFileUrl(fileUrl)) continue;
+                    if (!seenFiles.add(fileIdentity(fileUrl))) continue;
+
+                    String fileName = fileUrl.substring(fileUrl.lastIndexOf('/') + 1);
+                    int queryIndex = fileName.indexOf('?');
+                    if (queryIndex >= 0) fileName = fileName.substring(0, queryIndex);
+                    if (fileName.isEmpty()) fileName = "file";
+
+                    String safeFieldId = fieldId.replaceAll("[^a-zA-Z0-9]", "_");
+                    String cleanFname = fileName.replaceAll("[^a-zA-Z0-9._-]", "_");
+                    String stepForField = fieldSteps.getOrDefault(fieldId, steps.get(0));
+                    String entryPath = deduplicate(
+                        sanitizePath(stepForField) + "/" + safeFieldId + "_" + cleanFname,
+                        seenNames
+                    );
+
+                    try (InputStream is = storageService.openFileStream(fileUrl)) {
+                        if (is == null) {
+                            log.warn("downloadAll field file not found key={} fileName={}", fieldId, fileName);
+                            continue;
+                        }
+                        zos.putNextEntry(new ZipEntry(entryPath));
+                        is.transferTo(zos);
+                    }
+                    zos.closeEntry();
+                    fileCount.incrementAndGet();
+                }
+            }
+            log.info("downloadAll zipped {} files for submission {}", fileCount.get(), submissionId);
+        };
+
         String outName = (zipName != null && !zipName.isBlank())
             ? sanitizeZipName(zipName) + "_files.zip"
             : "submission_" + submissionId + "_files.zip";
+
         return ResponseEntity.ok()
             .contentType(MediaType.valueOf("application/zip"))
             .header(HttpHeaders.CONTENT_DISPOSITION, "attachment; filename=\"" + URLEncoder.encode(outName, StandardCharsets.UTF_8) + "\"")
-            .body(resource);
+            .body(zipStream);
+    }
+
+    @SuppressWarnings("unchecked")
+    private void collectFieldSteps(List<Map<String, Object>> fields, String stepTitle, Map<String, String> fieldIdToStep) {
+        if (fields == null) return;
+        for (Map<String, Object> field : fields) {
+            Object fieldId = field.get("id");
+            if (fieldId != null) fieldIdToStep.put(fieldId.toString(), stepTitle);
+            collectFieldSteps((List<Map<String, Object>>) field.get("fields"), stepTitle, fieldIdToStep);
+        }
     }
 
     private String sanitizeZipName(String name) {
@@ -356,6 +413,14 @@ public class FileController {
     private boolean isFileUrl(String value) {
         if (value == null || value.isBlank()) return false;
         return value.startsWith("/uploads/") || (value.startsWith("https://") && value.contains("blob.core.windows.net/"));
+    }
+
+    private String fileIdentity(String blobUrl) {
+        int queryIndex = blobUrl.indexOf('?');
+        int fragmentIndex = blobUrl.indexOf('#');
+        int endIndex = queryIndex < 0 ? blobUrl.length() : queryIndex;
+        if (fragmentIndex >= 0 && fragmentIndex < endIndex) endIndex = fragmentIndex;
+        return blobUrl.substring(0, endIndex);
     }
 
     private String deduplicate(String name, Set<String> seen) {

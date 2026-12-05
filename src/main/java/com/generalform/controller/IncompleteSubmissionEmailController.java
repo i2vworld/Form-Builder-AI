@@ -3,6 +3,8 @@ package com.generalform.controller;
 import com.generalform.dto.EmailSendResult;
 import com.generalform.dto.IncompleteSubmissionAnalysis;
 import com.generalform.dto.SentEmailDetail;
+import com.generalform.dto.IncompleteEmailSendReportDto;
+import com.generalform.entity.IncompleteEmailSendReport;
 import com.generalform.service.IncompleteSubmissionEmailService;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.ResponseEntity;
@@ -70,5 +72,24 @@ public class IncompleteSubmissionEmailController {
         return ResponseEntity.ok()
             .contentType(org.springframework.http.MediaType.TEXT_HTML)
             .body(html);
+    }
+
+    @GetMapping("/incomplete-email-reports")
+    public ResponseEntity<List<IncompleteEmailSendReportDto>> getSendReports(@PathVariable UUID formId) {
+        List<IncompleteEmailSendReport> reports = emailService.getSendReports(formId);
+        List<IncompleteEmailSendReportDto> dtos = reports.stream().map(r -> IncompleteEmailSendReportDto.builder()
+                .id(r.getId())
+                .formId(r.getFormId())
+                .mode(r.getMode())
+                .totalSubmissions(r.getTotalSubmissions())
+                .incompleteCount(r.getIncompleteCount())
+                .emailsSent(r.getEmailsSent())
+                .skippedNoEmail(r.getSkippedNoEmail())
+                .failedCount(r.getFailedCount())
+                .triggeredBy(r.getTriggeredBy())
+                .detailsJson(r.getDetailsJson())
+                .createdAt(r.getCreatedAt())
+                .build()).toList();
+        return ResponseEntity.ok(dtos);
     }
 }

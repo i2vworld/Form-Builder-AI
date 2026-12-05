@@ -15,6 +15,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.web.multipart.MultipartFile;
 
 import java.io.ByteArrayOutputStream;
+import java.io.InputStream;
 import java.io.IOException;
 import java.net.MalformedURLException;
 import java.net.URL;
@@ -99,6 +100,25 @@ public class AzureBlobStorageService implements FileStorageService {
             ByteArrayOutputStream out = new ByteArrayOutputStream();
             blobClient.download(out);
             return new ByteArrayResource(out.toByteArray());
+        } catch (BlobStorageException e) {
+            return null;
+        }
+    }
+
+    @Override
+    public InputStream openFileStream(String blobUrl) {
+        if (blobUrl == null || blobUrl.isBlank()) return null;
+
+        try {
+            String[] parts = parseContainerAndBlob(blobUrl);
+            if (parts[1] == null) return null;
+
+            String container = (parts[0] != null) ? parts[0] : azureContainerName;
+            BlobClient blobClient = blobServiceClient
+                    .getBlobContainerClient(container)
+                    .getBlobClient(parts[1]);
+            if (!blobClient.exists()) return null;
+            return blobClient.openInputStream();
         } catch (BlobStorageException e) {
             return null;
         }

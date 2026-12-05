@@ -5,8 +5,10 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import com.generalform.dto.*;
 import com.generalform.entity.FormSubmission;
 import com.generalform.entity.FormTemplate;
+import com.generalform.entity.IncompleteEmailSendReport;
 import com.generalform.repository.FormSubmissionRepository;
 import com.generalform.repository.FormTemplateRepository;
+import com.generalform.repository.IncompleteEmailSendReportRepository;
 import com.generalform.service.incomplete.EmailRenderer;
 import com.generalform.service.incomplete.EmailResolver;
 import com.generalform.service.incomplete.FieldValueResolver;
@@ -104,6 +106,7 @@ public class IncompleteSubmissionEmailService {
     // ── Dependencies ───────────────────────────────────────────────────────
     private final FormSubmissionRepository submissionRepository;
     private final FormTemplateRepository templateRepository;
+    private final IncompleteEmailSendReportRepository sendReportRepository;
     private final JavaMailSender mailSender;
     private final EmailRenderer emailRenderer;
     private final ObjectMapper objectMapper;
@@ -243,7 +246,7 @@ public class IncompleteSubmissionEmailService {
             }
         }
 
-        return EmailSendResult.builder()
+        EmailSendResult result = EmailSendResult.builder()
                 .formId(formId)
                 .totalSubmissions(analyses.size())
                 .incompleteCount(analyses.size())
@@ -252,6 +255,8 @@ public class IncompleteSubmissionEmailService {
                 .details(details)
                 .durationMs(System.currentTimeMillis() - start)
                 .build();
+        saveSendReport(formId, "ALL", result.getTotalSubmissions(), result.getIncompleteCount(), result.getEmailsSent(), result.getSkippedNoEmail(), details, null);
+        return result;
     }
 
     // ── Single send / preview ──────────────────────────────────────────────
@@ -318,7 +323,7 @@ public class IncompleteSubmissionEmailService {
             FormTemplate template = getTemplate(formId);
             IncompleteSubmissionAnalysis analysis = findAnalysis(formId, submissionId, emailFieldIdOverride);
             if (analysis.getPersonEmail() == null || analysis.getPersonEmail().isBlank()) {
-                return SentEmailDetail.builder()
+                SentEmailDetail detail = SentEmailDetail.builder()
                         .submissionId(submissionId.toString())
                         .personName(analysis.getPersonName())
                         .missingCount(analysis.getMissingCount())
@@ -326,9 +331,11 @@ public class IncompleteSubmissionEmailService {
                         .error("No email address found")
                         .timestamp(LocalDateTime.now())
                         .build();
+                saveSendReport(formId, "SINGLE", 1, 1, 0, 1, List.of(detail), null);
+                return detail;
             }
             sendSingleEmail(formId, template.getName(), analysis, frontendUrlOverride);
-            return SentEmailDetail.builder()
+            SentEmailDetail detail = SentEmailDetail.builder()
                     .submissionId(submissionId.toString())
                     .personName(analysis.getPersonName())
                     .personEmail(analysis.getPersonEmail())
@@ -336,14 +343,18 @@ public class IncompleteSubmissionEmailService {
                     .status("SENT")
                     .timestamp(LocalDateTime.now())
                     .build();
+            saveSendReport(formId, "SINGLE", 1, 1, 1, 0, List.of(detail), null);
+            return detail;
         } catch (Exception e) {
             log.error("Failed to send for {}", submissionId, e);
-            return SentEmailDetail.builder()
+            SentEmailDetail detail = SentEmailDetail.builder()
                     .submissionId(submissionId.toString())
                     .status("FAILED")
                     .error(e.getMessage())
                     .timestamp(LocalDateTime.now())
                     .build();
+            saveSendReport(formId, "SINGLE", 1, 1, 0, 0, List.of(detail), null);
+            return detail;
         }
     }
 
@@ -378,6 +389,33 @@ public class IncompleteSubmissionEmailService {
         } catch (Exception e) {
             log.error("Failed to process missing fields for {}", submissionId, e);
             throw new RuntimeException("Failed to update submission", e);
+        }
+    }
+
+    public List<IncompleteEmailSendReport> getSendReports(UUID formId) {
+        getTemplate(formId);
+        return sendReportRepository.findByFormIdOrderByCreatedAtDesc(formId);
+    }
+
+    private void saveSendReport(UUID formId, String mode, int totalSubmissions, int incompleteCount,
+                                int emailsSent, int skippedNoEmail, List<SentEmailDetail> details, String triggeredBy) {
+        try {
+            int failedCount = 0;
+            if (details != null) {
+                for (SentEmailDetail d : details) {
+                    if ("FAILED".equalsIgnoreCase(d.getStatus())) failedCount++;
+                }
+            }
+            String detailsJson = null;
+            try { detailsJson = details == null ? null : objectMapper.writeValueAsString(details); } catch (Exception ignore) {}
+            sendReportRepository.save(IncompleteEmailSendReport.builder()
+                    .formId(formId).mode(mode).totalSubmissions(totalSubmissions)
+                    .incompleteCount(incompleteCount).emailsSent(emailsSent)
+                    .skippedNoEmail(skippedNoEmail).failedCount(failedCount)
+                    .triggeredBy(triggeredBy).detailsJson(detailsJson)
+                    .createdAt(LocalDateTime.now()).build());
+        } catch (Exception e) {
+            log.warn("Failed to persist incomplete-email send report for form {}: {}", formId, e.getMessage());
         }
     }
 
