@@ -1,0 +1,134 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title th:text="${formName}">Form Completion</title>
+</head>
+<body style="margin:0;padding:0;background:#f1f5f9;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Arial,sans-serif">
+  <table width="100%" cellpadding="0" cellspacing="0" role="presentation" style="background:#f1f5f9;padding:32px 16px">
+    <tr>
+      <td align="center">
+        <table width="100%" cellpadding="0" cellspacing="0" role="presentation" style="max-width:600px;background:#ffffff;border-radius:16px;overflow:hidden;box-shadow:0 8px 32px rgba(0,0,0,0.08);border:1px solid #e2e8f0">
+          <!-- Header -->
+          <tr>
+            <td style="padding:36px 32px 28px;background:linear-gradient(135deg,#0f172a 0%,#1e293b 50%,#dc2626 100%);position:relative">
+              <div style="position:absolute;top:16px;right:20px;opacity:0.08;font-size:48px;font-weight:800;color:#fff;letter-spacing:-2px">I2V</div>
+              <table width="100%" cellpadding="0" cellspacing="0">
+                <tr>
+                  <td>
+                    <div style="display:inline-flex;align-items:center;gap:8px;background:rgba(255,255,255,0.12);border:1px solid rgba(255,255,255,0.2);border-radius:999px;padding:6px 12px;margin-bottom:14px">
+                      <span style="width:6px;height:6px;background:#22c55e;border-radius:50%;display:inline-block;animation:pulse 2s infinite"></span>
+                      <span style="font-size:10px;font-weight:700;letter-spacing:0.8px;color:#fff;text-transform:uppercase">Action Required</span>
+                    </div>
+                    <div th:text="${formName}" style="font-size:22px;font-weight:800;color:#fff;line-height:1.2;letter-spacing:-0.3px">Insurance Reconsultation Grievances</div>
+                    <div style="margin-top:8px;font-size:13px;color:rgba(255,255,255,0.75)">Hi <strong th:text="${personName}" style="color:#fff;font-weight:700">Nagarjun Dhar</strong> — <span th:text="${completionPercent}" style="color:#fde68a;font-weight:700">70%</span> complete</div>
+                  </td>
+                  <td align="right" valign="top" style="padding-left:16px">
+                    <div style="background:#fff;border-radius:12px;padding:12px 16px;text-align:center;min-width:78px;box-shadow:0 4px 12px rgba(0,0,0,0.15)">
+                      <div th:text="${completionPercent}" style="font-size:26px;font-weight:800;color:#0f172a;line-height:1">70%</div>
+                      <div style="font-size:10px;font-weight:600;color:#64748b;letter-spacing:0.5px;text-transform:uppercase;margin-top:2px">Complete</div>
+                    </div>
+                  </td>
+                </tr>
+                <tr>
+                  <td colspan="2" style="padding-top:18px">
+                    <div style="display:flex;gap:16px;font-size:12px;color:rgba(255,255,255,0.85)">
+                      <span><strong th:text="${filledCount}" style="color:#fff;font-size:14px">14</strong> <span style="opacity:0.7">filled</span></span>
+                      <span><strong th:text="${missingCount}" style="color:#fca5a5;font-size:14px">6</strong> <span style="opacity:0.7">remaining</span></span>
+                      <span><strong th:text="${totalFields}" style="color:#fff;font-size:14px">20</strong> <span style="opacity:0.7">total</span></span>
+                    </div>
+                    <div style="margin-top:12px;background:rgba(255,255,255,0.18);border-radius:999px;height:8px;overflow:hidden;display:flex">
+                      <div th:style="'width:' + ${completionPercent} + ';background:#fff;border-radius:999px;height:8px;box-shadow:0 1px 4px rgba(0,0,0,0.1)'" style="background:#fff;border-radius:999px;height:8px"></div>
+                    </div>
+                  </td>
+                </tr>
+              </table>
+            </td>
+          </tr>
+
+          <!-- Body -->
+          <tr>
+            <td style="padding:28px 24px 8px">
+              <p style="margin:0;font-size:15px;color:#0f172a;line-height:1.6">Your submission for <strong th:text="${formName}" style="color:#dc2626">Insurance Reconsultation Grievances</strong> needs <strong th:text="${missingCount}" style="color:#dc2626">6</strong> more field<span th:if="${missingCount != 1}">s</span> to finish.</p>
+              <p style="margin:8px 0 0;font-size:13px;color:#64748b;line-height:1.6">We saved your progress — just fill the highlighted fields below. Your existing answers will stay.</p>
+            </td>
+          </tr>
+
+          <!-- Missing fields — modern cards -->
+          <tr>
+            <td style="padding:0 24px">
+              <div th:if="${#lists.isEmpty(missingFields)}" style="background:#ecfdf5;border:1px solid #a7f3d0;border-radius:12px;padding:20px;text-align:center;margin:16px 0">
+                <div style="width:40px;height:40px;background:#10b981;border-radius:50%;display:inline-flex;align-items:center;justify-content:center;color:#fff;font-size:20px;margin-bottom:8px">✓</div>
+                <div style="font-size:14px;font-weight:700;color:#065f46">All fields completed — thank you!</div>
+                <div style="font-size:12px;color:#047857;margin-top:4px">No further action needed.</div>
+              </div>
+              <div th:unless="${#lists.isEmpty(missingFields)}" style="background:#fffbeb;border:1px solid #fde68a;border-radius:12px;overflow:hidden;margin:16px 0">
+                <div style="padding:14px 16px;background:linear-gradient(135deg,#fffbeb,#fef3c7);border-bottom:1px solid #fde68a;display:flex;align-items:center;gap:8px">
+                  <span style="width:24px;height:24px;background:#f59e0b;border-radius:50%;display:inline-flex;align-items:center;justify-content:center;color:#fff;font-size:12px;font-weight:700" th:text="${missingCount}">6</span>
+                  <span style="font-size:12px;font-weight:700;color:#92400e;letter-spacing:0.4px;text-transform:uppercase">Missing Fields</span>
+                  <span style="margin-left:auto;font-size:11px;color:#b45309;background:#fff;padding:4px 8px;border-radius:999px;border:1px solid #fde68a" th:text="${missingCount} + ' to complete'">6 to complete</span>
+                </div>
+                <div style="padding:12px 16px">
+                  <th:block th:each="field, iterStat : ${missingFields}">
+                    <th:block th:if="${field.type != 'label' and field.type != 'group' and field.type != 'array_form'}">
+                      <th:block th:with="prevStep=${iterStat.index > 0 ? missingFields[iterStat.index - 1].stepTitle : null}, prevParent=${iterStat.index > 0 ? missingFields[iterStat.index - 1].parentLabel : null}, showGroup=${iterStat.index == 0 or field.stepTitle != prevStep or field.parentLabel != prevParent}">
+                        <div th:if="${showGroup}" style="margin:14px 0 8px;padding:8px 10px;background:#f8fafc;border:1px solid #e2e8f0;border-radius:8px;display:flex;align-items:center;gap:6px">
+                          <span th:if="${field.stepTitle != null and field.stepTitle != ''}" th:text="${field.stepTitle}" style="font-size:11px;font-weight:700;color:#0f172a;letter-spacing:0.3px">Step</span>
+                          <span th:if="${field.stepTitle != null and field.stepTitle != '' and field.parentLabel != null and field.parentLabel != ''}" style="color:#94a3b8;font-size:10px">›</span>
+                          <span th:if="${field.parentLabel != null and field.parentLabel != ''}" th:text="${field.parentLabel}" style="font-size:11px;font-weight:600;color:#334155">Parent</span>
+                          <span th:if="${(field.stepTitle == null or field.stepTitle == '') and (field.parentLabel == null or field.parentLabel == '')}" style="font-size:11px;color:#94a3b8">General</span>
+                        </div>
+                      </th:block>
+                      <div style="display:flex;align-items:center;gap:10px;padding:10px 12px;margin:6px 0;background:#fff;border:1px solid #e2e8f0;border-radius:10px;box-shadow:0 1px 2px rgba(0,0,0,0.03)">
+                        <span style="width:28px;height:28px;background:#fef2f2;border:1px solid #fecaca;border-radius:8px;display:inline-flex;align-items:center;justify-content:center;color:#dc2626;font-size:11px;font-weight:700;flex-shrink:0">!</span>
+                        <div style="flex:1;min-width:0">
+                          <div style="font-size:13px;font-weight:600;color:#0f172a;white-space:nowrap;overflow:hidden;text-overflow:ellipsis" th:text="${field.label}">Field Label</div>
+                          <div style="font-size:11px;color:#64748b;margin-top:2px"><span th:if="${field.required}" style="color:#dc2626;font-weight:600">Required</span><span th:if="${field.required and field.type != null}"> · </span><span th:if="${field.type != null}" th:text="${field.type}" style="font-family:monospace;background:#f1f5f9;padding:2px 6px;border-radius:4px;border:1px solid #e2e8f0">text</span></div>
+                        </div>
+                        <span style="width:8px;height:8px;background:#f59e0b;border-radius:50%;flex-shrink:0;box-shadow:0 0 0 3px #fef3c7"></span>
+                      </div>
+                    </th:block>
+                  </th:block>
+                </div>
+              </div>
+            </td>
+          </tr>
+
+          <!-- CTA -->
+          <tr>
+            <td style="padding:8px 24px 24px">
+              <table width="100%" cellpadding="0" cellspacing="0">
+                <tr>
+                  <td align="center" style="padding-top:8px">
+                    <a th:href="${fillFormUrl}" th:if="${fillFormUrl != null and fillFormUrl != ''}" href="#" style="display:inline-block;padding:16px 32px;background:linear-gradient(135deg,#dc2626,#991b1b);color:#ffffff;text-decoration:none;border-radius:12px;font-weight:800;font-size:15px;letter-spacing:0.2px;box-shadow:0 8px 20px rgba(220,38,38,0.3)">Complete Your Application →</a>
+                    <a th:href="${actionUrl}" th:if="${(fillFormUrl == null or fillFormUrl == '') and actionUrl != null and actionUrl != ''}" href="#" style="display:inline-block;padding:16px 32px;background:#fff;color:#991b1b;text-decoration:none;border-radius:12px;font-weight:800;font-size:15px;border:2px solid #dc2626">Complete via API →</a>
+                    <div th:if="${fillFormUrl != null and fillFormUrl != ''}" style="margin-top:12px;background:#f8fafc;border:1px solid #e2e8f0;border-radius:8px;padding:10px 12px;max-width:520px;margin-left:auto;margin-right:auto">
+                      <div style="font-size:10px;font-weight:700;color:#64748b;letter-spacing:0.5px;text-transform:uppercase;margin-bottom:4px">Or copy link</div>
+                      <div th:text="${fillFormUrl}" style="font-size:11px;color:#334155;word-break:break-all;font-family:monospace;background:#fff;padding:8px;border-radius:6px;border:1px solid #e2e8f0">https://...</div>
+                    </div>
+                  </td>
+                </tr>
+              </table>
+              <p style="margin:16px 0 0;font-size:12px;color:#64748b;line-height:1.5;text-align:center;background:#f8fafc;border:1px solid #e2e8f0;border-radius:8px;padding:12px">
+                <span style="color:#0f172a;font-weight:600">Tip:</span> This link pre-fills your <strong th:text="${filledCount}">14</strong> existing answers — only the <strong th:text="${missingCount}" style="color:#dc2626">6</strong> missing need attention.
+              </p>
+            </td>
+          </tr>
+
+          <!-- Footer -->
+          <tr>
+            <td style="padding:18px 24px;background:#0f172a">
+              <p style="margin:0;font-size:11px;color:rgba(255,255,255,0.6);text-align:center;line-height:1.6">
+                Sent by <strong style="color:#fff">I2V Form Builder</strong> · <span th:text="${formName}" style="color:rgba(255,255,255,0.9)">Insurance Reconsultation Grievances</span><br/>
+                <span style="color:rgba(255,255,255,0.45)">If you already completed this, please ignore. Need help? Contact support.</span>
+              </p>
+            </td>
+          </tr>
+        </table>
+        <p style="margin:16px 0 0;font-size:11px;color:#94a3b8;text-align:center">© 2026 I2V World · Form Builder · <span th:text="${formId}" style="font-family:monospace">09cf44…</span></p>
+      </td>
+    </tr>
+  </table>
+</body>
+</html>

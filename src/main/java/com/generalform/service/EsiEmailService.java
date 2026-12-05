@@ -1,0 +1,273 @@
+package com.generalform.service;
+
+import com.generalform.dto.EsiEmailDetail;
+import com.generalform.dto.EsiEmailResult;
+import jakarta.mail.internet.MimeMessage;
+import lombok.extern.slf4j.Slf4j;
+import org.apache.poi.ss.usermodel.*;
+import org.springframework.beans.factory.annotation.Value;
+import org.springframework.core.io.ClassPathResource;
+import org.springframework.mail.javamail.JavaMailSender;
+import org.springframework.mail.javamail.MimeMessageHelper;
+import org.springframework.stereotype.Service;
+import org.springframework.web.multipart.MultipartFile;
+import org.thymeleaf.TemplateEngine;
+import org.thymeleaf.context.Context;
+
+import java.io.InputStream;
+import java.util.*;
+
+@Slf4j
+@Service
+public class EsiEmailService {
+
+    private final JavaMailSender mailSender;
+    private final TemplateEngine templateEngine;
+
+    @Value("${app.email.from:i2v.consulting.helpdesk@gmail.com}")
+    private String fromEmail;
+
+    @Value("${app.esi-form-url:https://i2v-adhyhgbnargpfegb.southindia-01.azurewebsites.net/Response/e97e78ec-95f0-407c-96e8-b20d147ca8a8}")
+    private String formUrl;
+
+    public EsiEmailService(JavaMailSender mailSender, TemplateEngine templateEngine) {
+        this.mailSender = mailSender;
+        this.templateEngine = templateEngine;
+    }
+
+    public EsiEmailResult sendEsiEmails(MultipartFile excelFile,
+                                                     List<MultipartFile> employeeFiles) throws Exception {
+
+        List<String[]> employees = readExcel(excelFile);
+        Map<String, MultipartFile> fileMap = buildFileMap(employeeFiles);
+
+        int totalRows = employees.size();
+        int sent = 0;
+        int failed = 0;
+        int skippedNoEmail = 0;
+        int filesAttached = 0;
+        List<EsiEmailDetail> details = new ArrayList<>();
+
+        for (String[] emp : employees) {
+            String employeeId = emp[0];
+            String employeeName = emp[1];
+            String mobileNumber = emp[2];
+            String email = emp[3];
+
+            if (email == null || email.isBlank()) {
+                skippedNoEmail++;
+                details.add(EsiEmailDetail.builder()
+                        .employeeId(employeeId)
+                        .employeeName(employeeName)
+                        .mobileNumber(mobileNumber)
+                        .email(email)
+                        .status("SKIPPED")
+                        .error("No email address found")
+                        .fileAttached(false)
+                        .build());
+                continue;
+            }
+
+            try {
+                MultipartFile employeeFile = findFileForEmployee(employeeId, fileMap);
+                boolean attached = employeeFile != null && !employeeFile.isEmpty();
+
+                sendSingleEmail(employeeId, employeeName, mobileNumber, email, employeeFile);
+                sent++;
+                if (attached) filesAttached++;
+
+                details.add(EsiEmailDetail.builder()
+                        .employeeId(employeeId)
+                        .employeeName(employeeName)
+                        .mobileNumber(mobileNumber)
+                        .email(email)
+                        .status("SENT")
+                        .fileAttached(attached)
+                        .build());
+
+                log.info("[ESI-SERVICE] sent to {} for emp {} — fileAttached={}", email, employeeId, attached);
+            } catch (Exception e) {
+                failed++;
+                log.error("[ESI-SERVICE] FAILED to {} for emp {}: {}", email, employeeId, e.getMessage(), e);
+                details.add(EsiEmailDetail.builder()
+                        .employeeId(employeeId)
+                        .employeeName(employeeName)
+                        .mobileNumber(mobileNumber)
+                        .email(email)
+                        .status("FAILED")
+                        .error(e.getMessage())
+                        .fileAttached(false)
+                        .build());
+            }
+        }
+
+        return EsiEmailResult.builder()
+                .totalRows(totalRows)
+                .emailsSent(sent)
+                .failed(failed)
+                .skippedNoEmail(skippedNoEmail)
+                .filesAttachedCount(filesAttached)
+                .details(details)
+                .build();
+    }
+
+    private MultipartFile findFileForEmployee(String employeeId, Map<String, MultipartFile> fileMap) {
+        if (fileMap.isEmpty()) return null;
+
+        String normalized = normalizeKey(employeeId);
+        MultipartFile file = fileMap.get(normalized);
+        if (file != null) return file;
+
+        String upper = employeeId.trim().toUpperCase();
+        file = fileMap.get(upper);
+        if (file != null) return file;
+
+        String stripped = employeeId.replaceAll("\\s+", "").toUpperCase();
+        file = fileMap.get(stripped);
+
+        if (file == null) {
+            log.warn("[ESI-SERVICE] No file for emp '{}' — tried keys [{}, {}, {}], available keys: {}",
+                    employeeId, normalized, upper, stripped, fileMap.keySet());
+        }
+        return file;
+    }
+
+    private Map<String, MultipartFile> buildFileMap(List<MultipartFile> employeeFiles) {
+        Map<String, MultipartFile> map = new HashMap<>();
+
+        if (employeeFiles == null || employeeFiles.isEmpty()) {
+            log.warn("[ESI-SERVICE] No employee files provided (list is null or empty)");
+            return map;
+        }
+
+        log.info("[ESI-SERVICE] Building file map from {} file(s)", employeeFiles.size());
+
+        for (int i = 0; i < employeeFiles.size(); i++) {
+            MultipartFile file = employeeFiles.get(i);
+            String name = file.getOriginalFilename();
+            if (name == null || name.isBlank()) {
+                log.warn("[ESI-SERVICE] Skipping file at index {} — null/blank name", i);
+                continue;
+            }
+
+            String id = name.contains(".") ? name.substring(0, name.lastIndexOf('.')) : name;
+            String key = normalizeKey(id);
+            map.put(key, file);
+
+            log.info("[ESI-SERVICE] file[{}]: '{}' → key '{}' (size={} bytes)", i, name, key, file.getSize());
+        }
+
+        log.info("[ESI-SERVICE] File map built: {} entry(ies), keys={}", map.size(), map.keySet());
+        return map;
+    }
+
+    private String normalizeKey(String value) {
+        if (value == null) return "";
+        return value.replaceAll("[^a-zA-Z0-9]", "").trim().toUpperCase();
+    }
+
+    private void sendSingleEmail(String employeeId, String employeeName, String mobileNumber,
+                                   String email, MultipartFile employeeFile) throws Exception {
+        String html = renderEmailHtml(employeeId, employeeName, mobileNumber);
+        String plainText = renderPlainText(employeeId, employeeName, mobileNumber);
+
+        MimeMessage message = mailSender.createMimeMessage();
+        MimeMessageHelper helper = new MimeMessageHelper(message, true, "UTF-8");
+        helper.setFrom(fromEmail);
+        helper.setTo(email);
+        helper.setSubject("ESI Document - " + employeeId);
+        helper.setText(plainText, html);
+
+        // Embed I2V logo inline (cid:i2vLogo)
+        try {
+            ClassPathResource logoResource = new ClassPathResource("static/images/logo2.png");
+            if (logoResource.exists()) {
+                helper.addInline("i2vLogo", logoResource);
+                log.info("[ESI-SERVICE] Embedded I2V logo inline for {}", email);
+            } else {
+                log.warn("[ESI-SERVICE] I2V logo not found at 'static/images/logo2.png' — email will show without logo for {}", email);
+            }
+        } catch (Exception ex) {
+            log.warn("[ESI-SERVICE] Failed to embed I2V logo for {}: {}", email, ex.getMessage());
+        }
+
+        if (employeeFile != null && !employeeFile.isEmpty()) {
+            helper.addAttachment(employeeFile.getOriginalFilename(), employeeFile);
+            log.info("[ESI-SERVICE] Attached '{}' to email for {}", employeeFile.getOriginalFilename(), email);
+        } else {
+            log.warn("[ESI-SERVICE] No file to attach for {} (emp {})", email, employeeId);
+        }
+
+        mailSender.send(message);
+    }
+
+    private String renderEmailHtml(String employeeId, String employeeName, String mobileNumber) {
+        Context ctx = new Context();
+        ctx.setVariable("employeeId", employeeId);
+        ctx.setVariable("employeeName", employeeName);
+        ctx.setVariable("mobileNumber", mobileNumber);
+        ctx.setVariable("formUrl", formUrl);
+        return templateEngine.process("email-esi", ctx);
+    }
+
+    private String renderPlainText(String employeeId, String employeeName, String mobileNumber) {
+        return "Dear " + employeeName + ",\n\nYour ESI document for employee ID " + employeeId + " is ready.\n\nMobile: " + mobileNumber + "\n\nForm: " + formUrl + "\n\nBest regards,\nI2V Team";
+    }
+
+    private List<String[]> readExcel(MultipartFile file) throws Exception {
+        List<String[]> employees = new ArrayList<>();
+
+        log.info("[ESI-SERVICE] Reading Excel: '{}' ({} bytes, {})",
+                file.getOriginalFilename(), file.getSize(), file.getContentType());
+
+        try (InputStream is = file.getInputStream();
+             Workbook wb = WorkbookFactory.create(is)) {
+
+            Sheet sheet = wb.getSheetAt(0);
+            int lastRowNum = sheet.getLastRowNum();
+            log.info("[ESI-SERVICE] Sheet: {} physical rows, lastRowNum={}", sheet.getPhysicalNumberOfRows(), lastRowNum);
+
+            if (sheet.getPhysicalNumberOfRows() < 2) {
+                log.warn("[ESI-SERVICE] Excel has < 2 rows — no data to process");
+                return employees;
+            }
+
+            Row headerRow = sheet.getRow(0);
+            if (headerRow != null) {
+                DataFormatter fmt = new DataFormatter();
+                StringBuilder hdr = new StringBuilder("[ESI-SERVICE] Headers: ");
+                for (int c = 0; c < headerRow.getLastCellNum(); c++) {
+                    hdr.append("[").append(c).append("]=").append(fmt.formatCellValue(headerRow.getCell(c))).append(" ");
+                }
+                log.info(hdr.toString());
+            }
+
+            DataFormatter formatter = new DataFormatter();
+            for (int i = 1; i <= lastRowNum; i++) {
+                Row row = sheet.getRow(i);
+                if (row == null) continue;
+
+                String employeeId = getCellVal(row, 0, formatter);
+                String employeeName = getCellVal(row, 1, formatter);
+                String mobileNumber = getCellVal(row, 2, formatter);
+                String email = getCellVal(row, 3, formatter);
+
+                log.info("[ESI-SERVICE] Row {}: id='{}', name='{}', mobile='{}', email='{}'",
+                        i, employeeId, employeeName, mobileNumber, email);
+
+                if (employeeId != null && !employeeId.isBlank()) {
+                    employees.add(new String[]{employeeId, employeeName, mobileNumber, email});
+                }
+            }
+        }
+
+        log.info("[ESI-SERVICE] Total employees read: {}", employees.size());
+        return employees;
+    }
+
+    private String getCellVal(Row row, int colIndex, DataFormatter formatter) {
+        Cell cell = row.getCell(colIndex);
+        if (cell == null) return "";
+        return formatter.formatCellValue(cell).trim();
+    }
+}

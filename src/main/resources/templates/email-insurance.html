@@ -1,0 +1,225 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org" lang="en">
+<head><meta charset="UTF-8" /></head>
+<body style="margin:0;padding:0;background:#f4f5f7;">
+<!-- Hidden preheader -->
+<div style="display: none; max-height: 0; overflow: hidden; mso-hide: all; opacity: 0; color: transparent; font-size: 1px; line-height: 1px;">Your new insurance card is now available and attached to this email. Please review by 10 September 2026 — submit corrections via the form or to hr@i2vworld.com</div>
+<table width="100%" cellpadding="0" cellspacing="0" role="presentation" style="background: #f4f5f7; padding: 32px 0;">
+<tbody>
+<tr>
+<td align="center" style="padding: 12px;"><!-- Container -->
+<table width="100%" cellpadding="0" cellspacing="0" role="presentation" class="container" style="max-width: 600px; background: #ffffff; border: 1px solid #e5e7eb; border-radius: 12px; overflow: hidden;"><!-- Header - Clean Corporate -->
+<tbody>
+<tr>
+<td class="p-header" style="padding: 28px 32px 24px; background: #ffffff; border-bottom: 1px solid #e5e7eb;">
+<table width="100%" cellpadding="0" cellspacing="0" role="presentation">
+<tbody>
+<tr>
+<td>
+<table cellpadding="0" cellspacing="0" role="presentation">
+<tbody>
+<tr>
+<td style="vertical-align: middle; line-height: 0;"><img src="cid:i2vLogo" alt="I2V" width="88" height="28" style="display: block; width: 88px; height: 28px; max-width: 88px; border: 0; outline: none; text-decoration: none;"></td>
+<td style="padding-left: 16px; vertical-align: middle; border-left: 1px solid #e5e7eb;">
+<div style="padding-left: 16px;">
+<div style="font-family: Arial,Helvetica,sans-serif; font-size: 11px; font-weight: bold; letter-spacing: 0.10em; color: #0f172a; text-transform: uppercase;">I2V Consulting Pvt. Ltd.</div>
+<div style="font-family: Arial,Helvetica,sans-serif; font-size: 12px; color: #64748b; padding-top: 2px;">I2V Portal  •  HR Department</div>
+</div>
+</td>
+</tr>
+</tbody>
+</table>
+</td>
+<td align="right" style="vertical-align: middle;"><span style="display: inline-block; font-family: Arial,Helvetica,sans-serif; font-size: 10px; font-weight: 600; letter-spacing: 0.06em; color: #475569; background: #f8fafc; border: 1px solid #e2e8f0; padding: 5px 10px; border-radius: 999px; text-transform: uppercase;">Confidential</span></td>
+</tr>
+</tbody>
+</table>
+</td>
+</tr>
+<!-- Title Block -->
+<tr>
+<td style="padding: 28px 32px 0;">
+<div style="font-family: Arial,Helvetica,sans-serif; font-size: 12px; font-weight: 600; letter-spacing: 0.06em; color: #dc2626; text-transform: uppercase; margin-bottom: 8px;">New Card Available</div>
+<h1 class="h1" style="margin: 0; font-family: Arial,Helvetica,sans-serif; font-size: 24px; line-height: 1.3; font-weight: bold; color: #0f172a; letter-spacing: -0.02em;">Your Insurance Card is Ready</h1>
+<p style="margin: 8px 0 0; font-family: Arial,Helvetica,sans-serif; font-size: 13px; line-height: 1.6; color: #64748b; max-width: 520px;">Your new insurance card is now available and attached to this email.</p>
+</td>
+</tr>
+<!-- Employee Meta - Minimal -->
+<tr>
+<td style="padding: 16px 32px 0;">
+<table cellpadding="0" cellspacing="0" role="presentation" style="background: #f8fafc; border: 1px solid #e5e7eb; border-radius: 8px; width: 100%;">
+<tbody>
+<tr>
+<td style="padding: 12px 16px;">
+<table width="100%" cellpadding="0" cellspacing="0" role="presentation">
+<tbody>
+<tr>
+<td style="font-family: Arial,Helvetica,sans-serif; font-size: 12px; color: #64748b;">Employee ID <span style="font-weight: bold; color: #0f172a; letter-spacing: 0.03em; margin-left: 6px;" th:text="${employeeId}">I2V0123</span></td>
+<td align="right" style="font-family: Arial,Helvetica,sans-serif; font-size: 12px; color: #64748b;">Recipient <span style="font-weight: 600; color: #0f172a; margin-left: 6px;" th:text="${employeeName}">Employee</span></td>
+</tr>
+</tbody>
+</table>
+</td>
+</tr>
+</tbody>
+</table>
+</td>
+</tr>
+<!-- Body -->
+<tr>
+<td class="p-32" style="padding: 28px 32px 32px;"><!-- Greeting -->
+<p style="margin: 0 0 12px; font-family: Arial,Helvetica,sans-serif; font-size: 14px; line-height: 1.6; color: #0f172a;">Dear <strong style="font-weight: bold;" th:text="${employeeName}">Employee</strong>,</p>
+<p style="margin: 0 0 24px; font-family: Arial,Helvetica,sans-serif; font-size: 14px; line-height: 1.7; color: #334155;">Your new insurance card is now available and attached to this email. Please download and carefully review the details.</p>
+<!-- Attachment Note - Minimal left border -->
+<table width="100%" cellpadding="0" cellspacing="0" role="presentation" style="background: #ffffff; border: 1px solid #e5e7eb; border-left: 3px solid #0f172a; border-radius: 8px; margin-bottom: 16px;">
+<tbody>
+<tr>
+<td style="padding: 14px 16px;">
+<div style="font-family: Arial,Helvetica,sans-serif; font-size: 12px; font-weight: bold; letter-spacing: 0.05em; color: #0f172a; text-transform: uppercase;">Attachment</div>
+<div style="font-family: Arial,Helvetica,sans-serif; font-size: 13px; line-height: 1.6; color: #334155; padding-top: 4px;">Your Insurance Card (PDF) is attached with this email and named with your Employee ID <strong th:text="${employeeId}" style="color: #0f172a; font-weight: bold;">N/A</strong> for easy identification.</div>
+</td>
+</tr>
+</tbody>
+</table>
+<!-- Action Required - Minimal -->
+<table width="100%" cellpadding="0" cellspacing="0" role="presentation" style="background: #ffffff; border: 1px solid #e5e7eb; border-left: 3px solid #d97706; border-radius: 8px; margin-bottom: 16px;">
+<tbody>
+<tr>
+<td style="padding: 14px 16px;">
+<div style="font-family: Arial,Helvetica,sans-serif; font-size: 12px; font-weight: bold; letter-spacing: 0.05em; color: #92400e; text-transform: uppercase;">Action Required — By 10 September 2026</div>
+<div style="font-family: Arial,Helvetica,sans-serif; font-size: 13px; line-height: 1.6; color: #334155; padding-top: 6px;">If any corrections are required or if any eligible family members are missing from the card, please submit the details through the following form by <strong style="color: #0f172a;">10 September 2026</strong>.</div>
+</td>
+</tr>
+</tbody>
+</table>
+<!-- Form Link - Minimal -->
+<table width="100%" cellpadding="0" cellspacing="0" role="presentation" style="background: #f8fafc; border: 1px solid #e5e7eb; border-radius: 8px; margin-bottom: 16px;">
+<tbody>
+<tr>
+<td style="padding: 16px;">
+<div style="font-family: Arial,Helvetica,sans-serif; font-size: 12px; font-weight: bold; letter-spacing: 0.05em; color: #0f172a; text-transform: uppercase;">Correction Form</div>
+<div style="padding-top: 8px; word-break: break-all;"><a th:href="${formUrl != null ? formUrl : 'https://i2v-adhyhgbnargpfegb.southindia-01.azurewebsites.net/fill/e97e78ec-95f0-407c-96e8-b20d147ca8a8'}" href="https://i2v-adhyhgbnargpfegb.southindia-01.azurewebsites.net/fill/e97e78ec-95f0-407c-96e8-b20d147ca8a8" style="font-family: Arial,Helvetica,sans-serif; font-size: 13px; line-height: 1.5; color: #1d4ed8; font-weight: 600; text-decoration: none; border-bottom: 1px solid #bfdbfe; word-break: break-all;">https://i2v-adhyhgbnargpfegb.southindia-01.azurewebsites.net/fill/e97e78ec-95f0-407c-96e8-b20d147ca8a8</a></div>
+<div style="font-family: Arial,Helvetica,sans-serif; font-size: 12px; line-height: 1.5; color: #64748b; padding-top: 8px;">Please open the link above and submit the required details before the deadline.</div>
+</td>
+</tr>
+</tbody>
+</table>
+<!-- Fallback -->
+<table width="100%" cellpadding="0" cellspacing="0" role="presentation" style="background: #ffffff; border: 1px solid #e5e7eb; border-radius: 8px; margin-bottom: 16px;">
+<tbody>
+<tr>
+<td style="padding: 14px 16px;">
+<div style="font-family: Arial,Helvetica,sans-serif; font-size: 12px; font-weight: bold; color: #0f172a;">Difficulty accessing the form?</div>
+<div style="font-family: Arial,Helvetica,sans-serif; font-size: 13px; line-height: 1.6; color: #334155; padding-top: 4px;">If you experience any difficulty accessing or submitting the form, please send the required details directly to <a th:href="${'mailto:hr@i2vworld.com?subject=Insurance Card Correction - Employee ID - ' + employeeId}" href="mailto:hr@i2vworld.com" style="color: #0f172a; font-weight: bold; text-decoration: none; border-bottom: 1px solid #cbd5e1;">hr@i2vworld.com</a>.</div>
+</td>
+</tr>
+</tbody>
+</table>
+<!-- Assumption Note -->
+<table width="100%" cellpadding="0" cellspacing="0" role="presentation" style="background: #f8fafc; border: 1px solid #e5e7eb; border-radius: 8px; margin-bottom: 24px;">
+<tbody>
+<tr>
+<td style="padding: 12px 16px;">
+<div style="font-family: Arial,Helvetica,sans-serif; font-size: 12.5px; line-height: 1.6; color: #475569; font-style: italic; text-align: center;">If we do not receive a response by the deadline, we will assume that all the information on your insurance card is correct.</div>
+</td>
+</tr>
+</tbody>
+</table>
+<!-- Attachment Preview - Minimal -->
+<table width="100%" cellpadding="0" cellspacing="0" role="presentation" style="border: 1px solid #e5e7eb; border-radius: 8px; background: #ffffff; margin-bottom: 24px;">
+<tbody>
+<tr>
+<td style="padding: 14px 16px;">
+<div style="font-family: Arial,Helvetica,sans-serif; font-size: 11px; font-weight: bold; letter-spacing: 0.06em; color: #64748b; text-transform: uppercase; margin-bottom: 10px;">Attachment in this email</div>
+<table width="100%" cellpadding="0" cellspacing="0" role="presentation">
+<tbody>
+<tr>
+<td style="vertical-align: middle; width: 100%;">
+<div style="font-family: Arial,Helvetica,sans-serif; font-size: 13px; font-weight: 600; color: #0f172a;" th:text="${employeeId} + '.pdf'">EMP123.pdf</div>
+<div style="font-family: Arial,Helvetica,sans-serif; font-size: 12px; color: #64748b; padding-top: 2px;">Your Insurance Card • PDF • Named by Employee ID</div>
+</td>
+<td align="right" style="vertical-align: middle; white-space: nowrap; padding-left: 12px;"><span style="display: inline-block; font-family: Arial,Helvetica,sans-serif; font-size: 11px; font-weight: 600; color: #334155; background: #f1f5f9; border: 1px solid #e2e8f0; padding: 4px 8px; border-radius: 999px;">PDF</span></td>
+</tr>
+</tbody>
+</table>
+</td>
+</tr>
+</tbody>
+</table>
+<!-- Primary CTA - Clean -->
+<table width="100%" cellpadding="0" cellspacing="0" role="presentation" style="margin-bottom: 8px;">
+<tbody>
+<tr>
+<td align="center" style="padding-bottom: 12px;"><!--[if mso]>
+                    <v:roundrect xmlns:v="urn:schemas-microsoft-com:vml" th:href="${formUrl != null ? formUrl : 'https://i2v-adhyhgbnargpfegb.southindia-01.azurewebsites.net/fill/e97e78ec-95f0-407c-96e8-b20d147ca8a8'}" href="https://i2v-adhyhgbnargpfegb.southindia-01.azurewebsites.net/fill/e97e78ec-95f0-407c-96e8-b20d147ca8a8" style="height:44px;v-text-anchor:middle;width:300px;" arcsize="10%" stroke="f" fillcolor="#0f172a">
+                    <center style="color:#ffffff;font-family:Arial,sans-serif;font-size:13px;font-weight:700;">Open Correction Form</center>
+                    </v:roundrect>
+                    <![endif]--><!--[if !mso]><!-->
+                    <a th:href="${formUrl != null ? formUrl : 'https://i2v-adhyhgbnargpfegb.southindia-01.azurewebsites.net/fill/e97e78ec-95f0-407c-96e8-b20d147ca8a8'}" href="https://i2v-adhyhgbnargpfegb.southindia-01.azurewebsites.net/fill/e97e78ec-95f0-407c-96e8-b20d147ca8a8" style="display:inline-block;background:#0f172a;color:#ffffff;text-decoration:none;font-family:Arial,Helvetica,sans-serif;font-size:13px;font-weight:700;letter-spacing:0.02em;padding:13px 28px;border-radius:8px;"
+                       class="btn">Open Correction Form &nbsp;→</a>
+                    <!--<![endif]--></td>
+</tr>
+<tr>
+<td align="center" style="padding-bottom: 4px;">
+<div style="font-family: Arial,Helvetica,sans-serif; font-size: 12px; color: #64748b;">Trouble opening the form? Email <a href="mailto:hr@i2vworld.com" style="color: #0f172a; font-weight: 600; text-decoration: none; border-bottom: 1px solid #cbd5e1;">hr@i2vworld.com</a></div>
+</td>
+</tr>
+</tbody>
+</table>
+<!-- Divider -->
+<table width="100%" cellpadding="0" cellspacing="0" role="presentation" style="margin: 24px 0 20px;">
+<tbody>
+<tr>
+<td style="height: 1px; background: #e5e7eb; line-height: 1px; font-size: 1px;"> </td>
+</tr>
+</tbody>
+</table>
+<!-- Closing -->
+<p style="margin: 0; font-family: Arial,Helvetica,sans-serif; font-size: 13px; line-height: 1.6; color: #334155;">Thank you for your cooperation.</p>
+<table cellpadding="0" cellspacing="0" role="presentation" style="margin-top: 16px;">
+<tbody>
+<tr>
+<td style="vertical-align: top; padding-right: 12px; padding-top: 2px;">
+<div style="width: 2px; height: 36px; background: #0f172a; border-radius: 999px;"></div>
+</td>
+<td style="vertical-align: middle;">
+<div style="font-family: Arial,Helvetica,sans-serif; font-size: 13px; line-height: 1.5; color: #0f172a;">Thanks &amp; Regards,<br><strong style="font-weight: bold;">HR Team</strong><br><span style="color: #334155;">I2V Consulting Pvt. Ltd.</span></div>
+<div style="font-family: Arial,Helvetica,sans-serif; font-size: 12px; color: #64748b; padding-top: 4px;">For queries, reply directly to this email or write to <a href="mailto:hr@i2vworld.com" style="color: #475569; text-decoration: underline;">hr@i2vworld.com</a></div>
+</td>
+</tr>
+</tbody>
+</table>
+<!-- Help strip - Minimal -->
+<table width="100%" cellpadding="0" cellspacing="0" role="presentation" style="margin-top: 20px; background: #f8fafc; border: 1px solid #e5e7eb; border-radius: 8px;">
+<tbody>
+<tr>
+<td style="padding: 12px 14px; text-align: center;"><span style="font-family: Arial,Helvetica,sans-serif; font-size: 12px; color: #475569;">For best print quality, open the Insurance Card on a desktop. Keep your Employee ID <strong th:text="${employeeId}" style="color: #0f172a;">N/A</strong> handy. Deadline: <strong style="color: #0f172a;">10 September 2026</strong>.</span></td>
+</tr>
+</tbody>
+</table>
+</td>
+</tr>
+<!-- Footer - Minimal -->
+<tr>
+<td style="padding: 20px 32px; background: #f8fafc; border-top: 1px solid #e5e7eb; text-align: center;">
+<div style="font-family: Arial,Helvetica,sans-serif; font-size: 11px; font-weight: 600; letter-spacing: 0.06em; color: #0f172a; text-transform: uppercase; margin-bottom: 8px;">Sent from I2V Portal</div>
+<p style="margin: 0; font-family: Arial,Helvetica,sans-serif; font-size: 11px; line-height: 1.6; color: #94a3b8; max-width: 520px; display: inline-block;">This is an automated message. Please do not share your Insurance Card externally. If you received this email in error, please notify <a href="mailto:hr@i2vworld.com" style="color: #64748b; text-decoration: underline;">hr@i2vworld.com</a> and delete it.</p>
+<p style="margin: 10px 0 0; font-family: Arial,Helvetica,sans-serif; font-size: 11px; color: #cbd5e1;">© <span th:text="${#dates.format(#dates.createNow(),'yyyy')}">2026</span> I2V Consulting Pvt. Ltd. • All rights reserved</p>
+</td>
+</tr>
+</tbody>
+</table>
+<!-- Below-card microcopy -->
+<table width="100%" cellpadding="0" cellspacing="0" role="presentation" style="max-width: 600px; margin-top: 14px;">
+<tbody>
+<tr>
+<td align="center" style="font-family: Arial,Helvetica,sans-serif; font-size: 11px; line-height: 1.5; color: #94a3b8; padding: 0 12px;">You’re receiving this because your Insurance Card was generated by HR. Add <strong style="color: #64748b;">hr@i2vworld.com</strong> to your contacts to ensure delivery.</td>
+</tr>
+</tbody>
+</table>
+</td>
+</tr>
+</tbody>
+</table>
+</body>
+</html>

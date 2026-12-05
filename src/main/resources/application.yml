@@ -1,0 +1,135 @@
+server:
+  port: 8080
+
+spring:
+  application:
+    name: general-form
+
+  datasource:
+    url: jdbc:sqlserver://${DB_HOST:localhost}:${DB_PORT:1433};databaseName=${DB_NAME:i2v_db};encrypt=true;trustServerCertificate=true
+    username: ${DB_USERNAME:Node_user}
+    password: ${DB_PASSWORD:Node@12345}
+    driver-class-name: com.microsoft.sqlserver.jdbc.SQLServerDriver
+
+  jpa:
+    hibernate:
+      ddl-auto: update
+    show-sql: true
+    properties:
+      hibernate:
+        dialect: org.hibernate.dialect.SQLServerDialect
+        format_sql: true
+
+  cache:
+    type: caffeine
+    caffeine:
+      spec: maximumSize=500,expireAfterWrite=5m
+
+  flyway:
+    enabled: true
+    baseline-on-migrate: true
+    baseline-version: 1
+    locations: classpath:db/migration
+    validate-on-migrate: true
+
+  batch:
+    job:
+      enabled: false
+    jdbc:
+      initialize-schema: always
+
+  servlet:
+    multipart:
+      enabled: true
+      max-file-size: 50MB
+      max-request-size: 100MB
+
+  mail:
+    host: ${MAIL_HOST:smtp.gmail.com}
+    port: ${MAIL_PORT:587}
+    username: ${MAIL_USERNAME:i2v.consulting.helpdesk@gmail.com}
+    password: ${MAIL_PASSWORD:vqjqsblgpxinmyoh}
+    properties:
+      mail:
+        smtp:
+          auth: true
+          starttls:
+            enable: true
+            required: true
+          from: ${MAIL_FROM:i2v.consulting.helpdesk@gmail.com}
+
+file:
+  storage:
+    type: azure
+    local:
+      dir: ${FILE_STORAGE_DIR:./uploads}
+    azure:
+      connection-string: DefaultEndpointsProtocol=https;AccountName=i2vstorage;AccountKey=a/meNiAr0B1EVilb0r76HuNFYEdakrKDOjKaociBGxXP4vfrKFCk/rR4ywiqW5Yff5HKA1hibGQr+AStYmnYLw==;EndpointSuffix=core.windows.net
+      container-name: intern-kyc-docs
+
+cors:
+  allowed-origins: ${CORS_ALLOWED_ORIGINS:http://localhost:5173,http://localhost:3000,https://i2vworld.com,https://i2v-adhyhgbnargpfegb.southindia-01.azurewebsites.net}
+
+app:
+  base-url: ${APP_BASE_URL:http://localhost:8080}
+  templates:
+    # File mount for email-insurance.html (TinyMCE file editor)
+    # Local dev: uses classpath fallback (no mount needed)
+    # Azure: mount Azure Files share to /home/templates and keep default /home/templates
+    # Can override via env TEMPLATE_MOUNT_PATH or APP_TEMPLATES_PATH
+    path: ${APP_TEMPLATES_PATH:${TEMPLATE_MOUNT_PATH:/home/templates}}
+  email:
+    from: ${MAIL_FROM:i2v.consulting.helpdesk@gmail.com}
+    subject: Complete Your KYC Form - Missing Fields
+    esi-form-url: ${APP_ESI_FORM_URL:https://i2v-adhyhgbnargpfegb.southindia-01.azurewebsites.net/Response/e97e78ec-95f0-407c-96e8-b20d147ca8a8}
+  security:
+    require-auth: ${REQUIRE_AUTH:false}
+    allow-public-registration: ${ALLOW_PUBLIC_REGISTRATION:false}
+    jwt:
+      secret: ${JWT_SECRET:ZmVudGVycHJpc2UtZ3JhZC1leGNlbC1idWlsZGVyLXNlY3JldC1rZXktMjAyNi0zMmJ5dGVz}
+      access-token-ttl-minutes: ${JWT_ACCESS_TTL_MINUTES:30}
+      refresh-token-ttl-days: ${JWT_REFRESH_TTL_DAYS:7}
+  compliance:
+    retention-days: ${RETENTION_DAYS:3650}
+    audit:
+      enabled: ${AUDIT_ENABLED:true}
+    encryption:
+      master-key: ${ENC_MASTER_KEY:}
+      algorithm: AES/GCM/NoPadding
+      key-length-bits: 256
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info,metrics,auditevents,loggers,env,beans,caches,scheduledtasks,flyway
+  endpoint:
+    health:
+      show-details: when_authorized
+      probes:
+        enabled: true
+  info:
+    env:
+      enabled: true
+  metrics:
+    export:
+      graphite:
+        enabled: false
+        host: localhost
+        port: 2003
+
+springdoc:
+  api-docs:
+    path: /v3/api-docs
+  swagger-ui:
+    path: /swagger-ui.html
+    tags-sorter: alpha
+    operations-sorter: method
+
+info:
+  app:
+    name: General Form
+    description: Enterprise dynamic form builder with compliance features (GDPR / HIPAA / SOX)
+    version: 1.0.0
+
+
