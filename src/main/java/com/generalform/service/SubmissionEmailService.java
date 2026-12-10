@@ -114,6 +114,14 @@ public class SubmissionEmailService {
                 return;
             }
 
+            String effectiveFrom = (fromAddress == null || fromAddress.isBlank())
+                    ? System.getenv("MAIL_USERNAME")
+                    : fromAddress;
+            if (effectiveFrom == null || effectiveFrom.isBlank()) {
+                log.warn("Skipping submission email for form {}: from address is not configured", payload.formTemplateId());
+                return;
+            }
+
             Map<String, Object> data = parseObject(payload.submissionData());
             Set<String> recipients = new LinkedHashSet<>();
 
@@ -141,10 +149,6 @@ public class SubmissionEmailService {
                         payload.formTemplateId(), templateId, effective.get("recipientFieldIds"), payload.submittedBy(), effective.get("fixedRecipients"));
                 return;
             }
-            if (fromAddress == null || fromAddress.isBlank()) {
-                log.warn("Skipping submission email for form {}: app.email.from is not configured", payload.formTemplateId());
-                return;
-            }
 
             Context ctx = buildContext(payload.formName(), payload.schemaJson(), data,
                     payload.submittedBy(), payload.submittedAt(), payload.update(), payload.submissionId());
@@ -152,7 +156,7 @@ public class SubmissionEmailService {
             String subject = template.subject().replace("{formName}", nullTo(payload.formName(), "Form"));
 
             for (String recipient : recipients) {
-                sendHtml(recipient, subject, html);
+                sendHtml(effectiveFrom, recipient, subject, html);
             }
         } catch (Exception e) {
             log.error("Failed to send submission email for form {}: {}", payload.formTemplateId(), e.getMessage(), e);
@@ -280,12 +284,12 @@ public class SubmissionEmailService {
         return "Sample option";
     }
 
-    private void sendHtml(String to, String subject, String html) {
+    private void sendHtml(String from, String to, String subject, String html) {
         try {
             MimeMessage message = mailSender.createMimeMessage();
             MimeMessageHelper helper = new MimeMessageHelper(message, false, "UTF-8");
-            helper.setFrom(fromAddress, fromName);
-            helper.setReplyTo(fromAddress, fromName);
+            helper.setFrom(from, fromName);
+            helper.setReplyTo(from, fromName);
             helper.setTo(to);
             helper.setSubject(subject);
             helper.setText(html, true);
@@ -293,6 +297,7 @@ public class SubmissionEmailService {
             log.info("Submission email sent to {}", to);
         } catch (Exception e) {
             log.error("Failed to send submission email to {}: {}", to, e.getMessage());
+            throw new RuntimeException("Failed to send submission email to " + to, e);
         }
     }
 
