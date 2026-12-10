@@ -87,7 +87,7 @@ app:
     require-auth: ${REQUIRE_AUTH:false}
     allow-public-registration: ${ALLOW_PUBLIC_REGISTRATION:false}
     jwt:
-      secret: ${JWT_SECRET:}
+      secret: ${JWT_SECRET:ZmVudGVycHJpc2UtZ3JhZC1leGNlbC1idWlsZGVyLXNlY3JldC1rZXktMjAyNi0zMmJ5dGVz}
       access-token-ttl-minutes: ${JWT_ACCESS_TTL_MINUTES:30}
       refresh-token-ttl-days: ${JWT_REFRESH_TTL_DAYS:7}
   compliance:
