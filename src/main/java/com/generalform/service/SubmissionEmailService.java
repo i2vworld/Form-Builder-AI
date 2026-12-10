@@ -144,6 +144,8 @@ public class SubmissionEmailService {
                 for (Object value : values) addIfEmail(recipients, str(value));
             }
 
+            addConditionalRecipients(recipients, effective, data);
+
             if (recipients.isEmpty()) {
                 log.warn("Skipping submission email for form {} template {}: no valid recipients (recipientFieldIds={}, submittedBy='{}', fixedRecipients={})",
                         payload.formTemplateId(), templateId, effective.get("recipientFieldIds"), payload.submittedBy(), effective.get("fixedRecipients"));
@@ -305,6 +307,86 @@ public class SubmissionEmailService {
         if (value == null) return;
         String email = value.trim();
         if (EMAIL.matcher(email).matches()) recipients.add(email);
+    }
+
+    private void addConditionalRecipients(Set<String> recipients, Map<String, Object> effective, Map<String, Object> data) {
+        Object rulesObj = effective.get("conditionalRecipients");
+        if (!(rulesObj instanceof Collection<?> rules)) return;
+        for (Object ruleObj : rules) {
+            Map<String, Object> rule = asMap(ruleObj);
+            if (rule == null) continue;
+            Map<String, Object> condition = asMap(rule.get("condition"));
+            if (condition == null || !matchesCondition(condition, data)) continue;
+            Object fixed = rule.get("fixedRecipients");
+            if (fixed instanceof Collection<?> values) {
+                for (Object value : values) addIfEmail(recipients, str(value));
+            }
+            Object fieldIds = rule.get("recipientFieldIds");
+            if (fieldIds instanceof Collection<?> values) {
+                for (Object value : values) {
+                    String fieldId = str(value).trim();
+                    if (fieldId.isBlank()) continue;
+                    String email = EmailResolver.resolvePersonEmail(data, fieldId, null, objectMapper);
+                    addIfEmail(recipients, email);
+                }
+            }
+        }
+    }
+
+    private boolean matchesCondition(Map<String, Object> condition, Map<String, Object> data) {
+        String fieldId = str(condition.get("fieldId")).trim();
+        if (fieldId.isBlank()) return false;
+        Object raw = FieldValueResolver.resolve(data, fieldId, objectMapper);
+        List<String> actual = toValueList(raw);
+        List<String> expected = toValueList(condition.get("value"));
+        String operator = str(condition.get("operator")).trim();
+        if (operator.isBlank()) operator = "equals";
+        return switch (operator) {
+            case "not_equals" -> expected.isEmpty() ? !actual.isEmpty() : actual.stream().noneMatch(expected::contains);
+            case "contains" -> !expected.isEmpty() && actual.stream().anyMatch(a -> expected.stream().anyMatch(a::contains));
+            case "not_contains" -> expected.isEmpty() ? actual.isEmpty() : actual.stream().noneMatch(a -> expected.stream().anyMatch(a::contains));
+            case "is_empty" -> actual.isEmpty();
+            case "is_not_empty" -> !actual.isEmpty();
+            default -> !expected.isEmpty() && actual.stream().anyMatch(expected::contains);
+        };
+    }
+
+    private List<String> toValueList(Object value) {
+        if (value == null) return List.of();
+        if (value instanceof Collection<?> values) {
+            List<String> out = new ArrayList<>();
+            for (Object item : values) {
+                String s = str(item).trim();
+                if (!s.isEmpty()) out.add(s);
+            }
+            return out;
+        }
+        if (value instanceof Object[] values) {
+            List<String> out = new ArrayList<>();
+            for (Object item : values) {
+                String s = str(item).trim();
+                if (!s.isEmpty()) out.add(s);
+            }
+            return out;
+        }
+        String text = str(value).trim();
+        if (text.isEmpty()) return List.of();
+        if (text.startsWith("[") && text.endsWith("]")) {
+            try {
+                List<Object> parsed = objectMapper.readValue(text, new TypeReference<List<Object>>() {});
+                return toValueList(parsed);
+            } catch (Exception ignored) {
+            }
+        }
+        if (text.contains(",")) {
+            List<String> out = new ArrayList<>();
+            for (String part : text.split(",")) {
+                String s = part.trim();
+                if (!s.isEmpty()) out.add(s);
+            }
+            if (!out.isEmpty()) return out;
+        }
+        return List.of(text);
     }
 
     private Map<String, Object> effectiveConfig(Map<String, Object> config, String templateId) {
