@@ -399,6 +399,7 @@ public class SubmissionEmailService {
         if (override.containsKey("recipientFieldIds")) merged.put("recipientFieldIds", override.get("recipientFieldIds"));
         if (override.containsKey("recipientFieldId")) merged.put("recipientFieldId", override.get("recipientFieldId"));
         if (override.containsKey("fixedRecipients")) merged.put("fixedRecipients", override.get("fixedRecipients"));
+        if (override.containsKey("conditionalRecipients")) merged.put("conditionalRecipients", override.get("conditionalRecipients"));
         return merged;
     }
 

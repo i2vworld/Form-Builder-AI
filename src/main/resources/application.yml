@@ -8,7 +8,7 @@ spring:
   datasource:
     url: jdbc:sqlserver://${DB_HOST:localhost}:${DB_PORT:1433};databaseName=${DB_NAME:i2v_db};encrypt=true;trustServerCertificate=true
     username: ${DB_USERNAME:Node_user}
-    password: ${DB_PASSWORD:Node@12345}
+    password: ${DB_PASSWORD:}
     driver-class-name: com.microsoft.sqlserver.jdbc.SQLServerDriver
 
   jpa:
@@ -46,10 +46,10 @@ spring:
       max-request-size: 100MB
 
   mail:
-    host: ${MAIL_HOST:smtp.gmail.com}
-    port: ${MAIL_PORT:587}
-    username: ${MAIL_USERNAME:i2v.consulting.helpdesk@gmail.com}
-    password: ${MAIL_PASSWORD:yjexkxnwoukefjiz}
+    host: ${SMTP_HOST:${MAIL_HOST:smtp.gmail.com}}
+    port: ${SMTP_PORT:${MAIL_PORT:587}}
+    username: ${SMTP_USER:${MAIL_USERNAME:}}
+    password: ${SMTP_PASS:${MAIL_PASSWORD:}}
     properties:
       mail:
         smtp:
@@ -57,15 +57,15 @@ spring:
           starttls:
             enable: true
             required: true
-          from: ${MAIL_FROM:i2v.consulting.helpdesk@gmail.com}
+          from: ${SMTP_USER:${MAIL_USERNAME:}}
 
 file:
   storage:
-    type: azure
+    type: ${FILE_STORAGE_TYPE:local}
     local:
       dir: ${FILE_STORAGE_DIR:./uploads}
     azure:
-      connection-string: DefaultEndpointsProtocol=https;AccountName=i2vstorage;AccountKey=a/meNiAr0B1EVilb0r76HuNFYEdakrKDOjKaociBGxXP4vfrKFCk/rR4ywiqW5Yff5HKA1hibGQr+AStYmnYLw==;EndpointSuffix=core.windows.net
+      connection-string: ${AZURE_STORAGE_CONNECTION_STRING:}
       container-name: intern-kyc-docs
 
 cors:
@@ -80,14 +80,14 @@ app:
     # Can override via env TEMPLATE_MOUNT_PATH or APP_TEMPLATES_PATH
     path: ${APP_TEMPLATES_PATH:${TEMPLATE_MOUNT_PATH:/home/templates}}
   email:
-    from: ${MAIL_FROM:i2v.consulting.helpdesk@gmail.com}
+    from: ${SMTP_USER:${MAIL_USERNAME:}}
     subject: Complete Your KYC Form - Missing Fields
     esi-form-url: ${APP_ESI_FORM_URL:https://i2v-adhyhgbnargpfegb.southindia-01.azurewebsites.net/Response/e97e78ec-95f0-407c-96e8-b20d147ca8a8}
   security:
     require-auth: ${REQUIRE_AUTH:false}
     allow-public-registration: ${ALLOW_PUBLIC_REGISTRATION:false}
     jwt:
-      secret: ${JWT_SECRET:ZmVudGVycHJpc2UtZ3JhZC1leGNlbC1idWlsZGVyLXNlY3JldC1rZXktMjAyNi0zMmJ5dGVz}
+      secret: ${JWT_SECRET:}
       access-token-ttl-minutes: ${JWT_ACCESS_TTL_MINUTES:30}
       refresh-token-ttl-days: ${JWT_REFRESH_TTL_DAYS:7}
   compliance:
