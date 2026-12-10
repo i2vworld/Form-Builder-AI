@@ -72,14 +72,11 @@ public class EmailTemplateConfig {
     private void seedSingleTemplate(String fileName) {
         try {
             String prefix = resolvePrefix();
+            Path mountDir = Paths.get(prefix);
+            Files.createDirectories(mountDir);
             Path mountFile = Paths.get(prefix, fileName);
             if (Files.exists(mountFile)) {
                 log.info("[TEMPLATE-MOUNT] mount file exists: {}", mountFile);
-                return;
-            }
-            Path mountDir = Paths.get(prefix);
-            if (!Files.exists(mountDir)) {
-                log.info("[TEMPLATE-MOUNT] mount dir not exists, skip seed: {}", mountDir);
                 return;
             }
             ClassPathResource cp = new ClassPathResource("templates/" + fileName);
@@ -87,7 +84,6 @@ public class EmailTemplateConfig {
                 log.warn("[TEMPLATE-MOUNT] classpath template not found, skip seed: {}", fileName);
                 return;
             }
-            Files.createDirectories(mountDir);
             Files.copy(cp.getInputStream(), mountFile);
             log.info("[TEMPLATE-MOUNT] seeded mount file from classpath: {} -> {}", cp.getPath(), mountFile);
         } catch (Exception e) {

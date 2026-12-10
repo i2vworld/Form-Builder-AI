@@ -195,7 +195,7 @@ public class InsuranceEmailService {
 
     private void sendSingleEmail(String employeeId, String employeeName, String mobileNumber,
                                    String email, MultipartFile employeeFile) throws Exception {
-        String html = renderEmailHtml(employeeId, employeeName, mobileNumber);
+        String html = renderEmailHtml(employeeId, employeeName, mobileNumber, email);
 
         MimeMessage message = mailSender.createMimeMessage();
         MimeMessageHelper helper = new MimeMessageHelper(message, true, "UTF-8");
@@ -242,11 +242,12 @@ public class InsuranceEmailService {
         mailSender.send(message);
     }
 
-    private String renderEmailHtml(String employeeId, String employeeName, String mobileNumber) {
+    private String renderEmailHtml(String employeeId, String employeeName, String mobileNumber, String email) {
         Context ctx = new Context();
         ctx.setVariable("employeeId", employeeId);
         ctx.setVariable("employeeName", employeeName);
         ctx.setVariable("mobileNumber", mobileNumber);
+        ctx.setVariable("email", email);
         ctx.setVariable("formUrl", formUrl);
         return templateEngine.process("email-insurance", ctx);
     }

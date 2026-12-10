@@ -195,7 +195,7 @@ public class EsiEmailService {
 
     private void sendSingleEmail(String employeeId, String employeeName, String mobileNumber,
                                    String email, MultipartFile employeeFile) throws Exception {
-        String html = renderEmailHtml(employeeId, employeeName, mobileNumber);
+        String html = renderEmailHtml(employeeId, employeeName, mobileNumber, email);
         String plainText = renderPlainText(employeeId, employeeName, mobileNumber);
 
         MimeMessage message = mailSender.createMimeMessage();
@@ -228,11 +228,12 @@ public class EsiEmailService {
         mailSender.send(message);
     }
 
-    private String renderEmailHtml(String employeeId, String employeeName, String mobileNumber) {
+    private String renderEmailHtml(String employeeId, String employeeName, String mobileNumber, String email) {
         Context ctx = new Context();
         ctx.setVariable("employeeId", employeeId);
         ctx.setVariable("employeeName", employeeName);
         ctx.setVariable("mobileNumber", mobileNumber);
+        ctx.setVariable("email", email);
         ctx.setVariable("formUrl", formUrl);
         return templateEngine.process("email-esi", ctx);
     }
