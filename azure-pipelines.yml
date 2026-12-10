@@ -1,3 +1,4 @@
+
 trigger:
   branches:
     include:
@@ -48,6 +49,17 @@ stages:
     - script: |
         mvn -B clean verify
       displayName: 'Build and Test Application'
+
+    - task: PublishTestResults@2
+      displayName: 'Publish Maven Test Results'
+      condition: succeededOrFailed()
+      inputs:
+        testResultsFormat: 'JUnit'
+        testResultsFiles: '**/surefire-reports/TEST-*.xml'
+        searchFolder: '$(Build.SourcesDirectory)'
+        mergeTestResults: true
+        failTaskOnFailedTests: true
+        publishRunAttachments: true
 
     - task: CopyFiles@2
       displayName: 'Prepare JAR Artifact'
