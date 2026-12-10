@@ -1,0 +1,116 @@
+trigger:
+  branches:
+    include:
+      - main
+
+pr:
+  branches:
+    include:
+      - main
+
+pool:
+  vmImage: 'ubuntu-24.04'
+
+variables:
+  azureServiceConnection: 'sc-formbuilder-azure'
+  resourceGroup: 'formbuilder_group'
+  webAppName: 'formbuilder'
+
+stages:
+
+# ==========================================
+# STAGE 1: BUILD AND TEST
+# ==========================================
+
+- stage: Build
+  displayName: 'Build Form-Builder-AI'
+
+  jobs:
+  - job: BuildJob
+    displayName: 'Maven Build and Test'
+
+    steps:
+
+    - checkout: self
+
+    - task: JavaToolInstaller@0
+      displayName: 'Configure Java 17'
+      inputs:
+        versionSpec: '17'
+        jdkArchitectureOption: 'x64'
+        jdkSourceOption: 'PreInstalled'
+
+    - script: |
+        java -version
+        mvn -version
+      displayName: 'Verify Java and Maven'
+
+    - script: |
+        mvn -B clean verify
+      displayName: 'Build and Test Application'
+
+    - task: CopyFiles@2
+      displayName: 'Prepare JAR Artifact'
+      inputs:
+        SourceFolder: '$(Build.SourcesDirectory)/target'
+        Contents: 'general-form-1.0.0.jar'
+        TargetFolder: '$(Build.ArtifactStagingDirectory)'
+
+    - bash: |
+        test -s "$(Build.ArtifactStagingDirectory)/general-form-1.0.0.jar"
+      displayName: 'Verify JAR Artifact'
+
+    - task: PublishPipelineArtifact@1
+      displayName: 'Publish Build Artifact'
+      inputs:
+        targetPath: '$(Build.ArtifactStagingDirectory)'
+        artifact: 'formbuilder-artifact'
+        publishLocation: 'pipeline'
+
+# ==========================================
+# STAGE 2: DEPLOY TO AZURE
+# ==========================================
+
+- stage: Deploy
+  displayName: 'Deploy to Azure App Service'
+  dependsOn: Build
+
+  condition: |
+    and(
+      succeeded(),
+      eq(variables['Build.SourceBranch'], 'refs/heads/main'),
+      ne(variables['Build.Reason'], 'PullRequest')
+    )
+
+  jobs:
+  - job: DeployJob
+    displayName: 'Deploy Form Builder'
+
+    steps:
+
+    - checkout: none
+
+    - task: DownloadPipelineArtifact@2
+      displayName: 'Download Build Artifact'
+      inputs:
+        buildType: 'current'
+        artifactName: 'formbuilder-artifact'
+        targetPath: '$(Pipeline.Workspace)/formbuilder-artifact'
+
+    - task: AzureCLI@2
+      displayName: 'Deploy JAR to Azure App Service'
+      inputs:
+        azureSubscription: '$(azureServiceConnection)'
+        scriptType: 'bash'
+        scriptLocation: 'inlineScript'
+        inlineScript: |
+          set -e
+
+          az webapp deploy \
+            --resource-group "$(resourceGroup)" \
+            --name "$(webAppName)" \
+            --src-path "$(Pipeline.Workspace)/formbuilder-artifact/general-form-1.0.0.jar" \
+            --type jar \
+            --restart true \
+            --track-status true \
+            --timeout 600000
