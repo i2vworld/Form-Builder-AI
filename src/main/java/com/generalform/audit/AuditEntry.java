@@ -1,9 +1,11 @@
+
 package com.generalform.audit;
 
 import jakarta.persistence.*;
 import lombok.*;
 
 import java.time.LocalDateTime;
+import java.time.temporal.ChronoUnit;
 import java.util.UUID;
 
 @Entity
@@ -50,6 +52,9 @@ public class AuditEntry {
 
     @PrePersist
     protected void onCreate() {
-        createdAt = LocalDateTime.now();
+        if (createdAt == null) {
+            createdAt = LocalDateTime.now()
+                    .truncatedTo(ChronoUnit.MICROS);
+        }
     }
 }
