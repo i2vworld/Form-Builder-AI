@@ -55,8 +55,11 @@ public class SubmissionEmailService {
     private final FormTemplateRepository formTemplateRepository;
     private final FormSubmissionRepository submissionRepository;
 
-    @Value("${app.email.from:}")
+    @Value("${app.email.from:${spring.mail.username:}}")
     private String fromAddress;
+
+    @Value("${app.email.from-name:I2V Team}")
+    private String fromName;
 
     public List<EmailResponseTemplateDto> listTemplates() {
         return templateCatalog.list();
@@ -281,7 +284,8 @@ public class SubmissionEmailService {
         try {
             MimeMessage message = mailSender.createMimeMessage();
             MimeMessageHelper helper = new MimeMessageHelper(message, false, "UTF-8");
-            helper.setFrom(fromAddress);
+            helper.setFrom(fromAddress, fromName);
+            helper.setReplyTo(fromAddress, fromName);
             helper.setTo(to);
             helper.setSubject(subject);
             helper.setText(html, true);

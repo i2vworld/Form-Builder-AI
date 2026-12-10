@@ -112,8 +112,11 @@ public class IncompleteSubmissionEmailService {
     private final ObjectMapper objectMapper;
 
     // ── Configuration ──────────────────────────────────────────────────────
-    @Value("${app.email.from:noreply@i2vworld.com}")
+    @Value("${app.email.from:${spring.mail.username:noreply@i2vworld.com}}")
     private String fromEmail;
+
+    @Value("${app.email.from-name:I2V Team}")
+    private String fromName;
 
     @Value("${app.email.subject:Complete Your Form - Missing Fields}")
     private String emailSubject;
@@ -267,7 +270,8 @@ public class IncompleteSubmissionEmailService {
         String html = emailRenderer.render(formId, formName, analysis, frontendUrlOverride);
         MimeMessage message = mailSender.createMimeMessage();
         MimeMessageHelper helper = new MimeMessageHelper(message, true, "UTF-8");
-        helper.setFrom(fromEmail);
+        helper.setFrom(fromEmail, fromName);
+        helper.setReplyTo(fromEmail, fromName);
         helper.setTo(analysis.getPersonEmail());
         helper.setSubject(emailSubject + " - " + formName);
         helper.setText(html, true);

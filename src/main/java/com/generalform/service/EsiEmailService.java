@@ -30,8 +30,11 @@ public class EsiEmailService {
     private final EmailSendReportRepository sendReportRepository;
     private final ObjectMapper objectMapper;
 
-    @Value("${app.email.from:i2v.consulting.helpdesk@gmail.com}")
+    @Value("${app.email.from:${spring.mail.username:i2v.consulting.helpdesk@gmail.com}}")
     private String fromEmail;
+
+    @Value("${app.email.from-name:I2V Team}")
+    private String fromName;
 
     @Value("${app.esi-form-url:https://i2v-adhyhgbnargpfegb.southindia-01.azurewebsites.net/Response/e97e78ec-95f0-407c-96e8-b20d147ca8a8}")
     private String formUrl;
@@ -200,7 +203,8 @@ public class EsiEmailService {
 
         MimeMessage message = mailSender.createMimeMessage();
         MimeMessageHelper helper = new MimeMessageHelper(message, true, "UTF-8");
-        helper.setFrom(fromEmail);
+        helper.setFrom(fromEmail, fromName);
+        helper.setReplyTo(fromEmail, fromName);
         helper.setTo(email);
         helper.setSubject("ESI Document - " + employeeId);
         helper.setText(plainText, html);
