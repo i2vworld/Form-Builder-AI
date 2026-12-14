@@ -26,7 +26,6 @@ BEGIN
         CONSTRAINT FK_tickets_submission FOREIGN KEY (submission_id) REFERENCES dbo.Form_Submissions(id)
     );
 END;
-GO
 
 IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE name = 'IX_tickets_form_template' AND object_id = OBJECT_ID(N'dbo.tickets'))
     CREATE INDEX IX_tickets_form_template ON dbo.tickets (form_template_id, created_at DESC);
@@ -36,7 +35,6 @@ IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE name = 'IX_tickets_status_priorit
     CREATE INDEX IX_tickets_status_priority ON dbo.tickets (status, priority, updated_at DESC);
 IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE name = 'IX_tickets_assigned_to' AND object_id = OBJECT_ID(N'dbo.tickets'))
     CREATE INDEX IX_tickets_assigned_to ON dbo.tickets (assigned_to, status);
-GO
 
 IF OBJECT_ID(N'dbo.ticket_comments', N'U') IS NULL
 BEGIN
@@ -50,11 +48,9 @@ BEGIN
         CONSTRAINT FK_ticket_comments_ticket FOREIGN KEY (ticket_id) REFERENCES dbo.tickets(id) ON DELETE CASCADE
     );
 END;
-GO
 
 IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE name = 'IX_ticket_comments_ticket' AND object_id = OBJECT_ID(N'dbo.ticket_comments'))
     CREATE INDEX IX_ticket_comments_ticket ON dbo.ticket_comments (ticket_id, created_at ASC);
-GO
 
 IF OBJECT_ID(N'dbo.ticket_history', N'U') IS NULL
 BEGIN
@@ -70,7 +66,6 @@ BEGIN
         CONSTRAINT FK_ticket_history_ticket FOREIGN KEY (ticket_id) REFERENCES dbo.tickets(id) ON DELETE CASCADE
     );
 END;
-GO
 
 IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE name = 'IX_ticket_history_ticket' AND object_id = OBJECT_ID(N'dbo.ticket_history'))
     CREATE INDEX IX_ticket_history_ticket ON dbo.ticket_history (ticket_id, created_at ASC);
