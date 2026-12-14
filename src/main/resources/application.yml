@@ -8,10 +8,16 @@ spring:
     name: general-form
 
   datasource:
-    url: jdbc:sqlserver://${DB_HOST:localhost}:${DB_PORT:1433};databaseName=${DB_NAME:i2v_db};encrypt=true;trustServerCertificate=true
+    url: jdbc:sqlserver://${DB_HOST:localhost}:${DB_PORT:1433};databaseName=${DB_NAME:i2v_db};encrypt=${DB_ENCRYPT:true};trustServerCertificate=${DB_TRUST_SERVER_CERT:true};loginTimeout=${DB_LOGIN_TIMEOUT:30};connectRetryCount=${DB_CONNECT_RETRY_COUNT:5};connectRetryInterval=${DB_CONNECT_RETRY_INTERVAL:10}
     username: ${DB_USERNAME:Node_user}
     password: ${DB_PASSWORD:}
     driver-class-name: com.microsoft.sqlserver.jdbc.SQLServerDriver
+    hikari:
+      connection-timeout: ${DB_CONNECTION_TIMEOUT:30000}
+      initialization-fail-timeout: ${DB_INIT_FAIL_TIMEOUT:-1}
+      validation-timeout: 5000
+      maximum-pool-size: ${DB_POOL_SIZE:10}
+      minimum-idle: ${DB_MIN_IDLE:2}
 
   jpa:
     hibernate:
