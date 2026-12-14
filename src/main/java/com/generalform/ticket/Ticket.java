@@ -7,7 +7,7 @@ import java.time.LocalDateTime;
 import java.util.UUID;
 
 @Entity
-@Table(name = "tickets")
+@Table(name = "support_tickets")
 @Getter @Setter @NoArgsConstructor @AllArgsConstructor @Builder
 public class Ticket {
 
