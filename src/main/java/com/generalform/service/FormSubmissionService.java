@@ -14,6 +14,7 @@ import com.generalform.repository.FileAttachmentRepository;
 import com.generalform.repository.FormExportConfigRepository;
 import com.generalform.repository.FormSubmissionRepository;
 import com.generalform.repository.FormTemplateRepository;
+import com.generalform.ticket.TicketService;
 import lombok.RequiredArgsConstructor;
 import org.apache.commons.csv.CSVFormat;
 import org.apache.commons.csv.CSVParser;
@@ -43,6 +44,7 @@ public class FormSubmissionService {
     private final FileAttachmentRepository fileAttachmentRepository;
     private final FormExportConfigRepository exportConfigRepository;
     private final SubmissionEmailService submissionEmailService;
+    private final TicketService ticketService;
 
     public FormSubmissionResponse submit(UUID formTemplateId, FormSubmissionRequest request) {
         FormTemplate template = templateRepository.findById(formTemplateId)
@@ -59,6 +61,7 @@ public class FormSubmissionService {
             .submittedBy(request.getSubmittedBy())
             .build();
         submission = submissionRepository.save(submission);
+        ticketService.createAutomaticIfConfigured(template, submission);
         dispatchSubmissionEmail(template, submission, false);
 
         return toResponse(submission);
@@ -135,7 +138,10 @@ public class FormSubmissionService {
         submission = submissionRepository.save(submission);
 
         FormTemplate template = templateRepository.findById(formTemplateId).orElse(null);
-        if (template != null) dispatchSubmissionEmail(template, submission, true);
+        if (template != null) {
+            ticketService.createAutomaticIfConfigured(template, submission);
+            dispatchSubmissionEmail(template, submission, true);
+        }
 
         return toResponse(submission);
     }
@@ -166,6 +172,7 @@ public class FormSubmissionService {
         FormSubmission submission = submissionRepository.findByIdAndFormTemplateId(submissionId, formTemplateId)
             .orElseThrow(() -> new RuntimeException("Submission not found: " + submissionId + " for form: " + formTemplateId));
         fileAttachmentRepository.deleteBySubmissionId(submissionId);
+        ticketService.deleteForSubmission(submissionId);
         submissionRepository.delete(submission);
     }
 

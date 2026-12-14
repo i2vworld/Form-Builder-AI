@@ -3,8 +3,11 @@ package com.generalform.security;
 import io.jsonwebtoken.Claims;
 import io.jsonwebtoken.JwtException;
 import io.jsonwebtoken.Jwts;
+import io.jsonwebtoken.SignatureAlgorithm;
 import io.jsonwebtoken.security.Keys;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Value;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 
 import javax.crypto.SecretKey;
@@ -17,22 +20,41 @@ import java.util.Date;
  * tokens carry a "type" claim so they cannot be replayed as access tokens.
  */
 @Service
+@Slf4j
 public class JwtService {
 
     private final SecretKey key;
     private final long accessTokenTtlMs;
     private final long refreshTokenTtlMs;
 
-    public JwtService(@Value("${app.security.jwt.secret}") String secret,
+    @Autowired
+    public JwtService(@Value("${app.security.jwt.secret:}") String secret,
                       @Value("${app.security.jwt.access-token-ttl-minutes:30}") long accessTtlMinutes,
-                      @Value("${app.security.jwt.refresh-token-ttl-days:7}") long refreshTtlDays) {
-        byte[] keyBytes = Base64.getDecoder().decode(secret);
-        if (keyBytes.length < 32) {
-            throw new IllegalStateException("JWT_SECRET must decode to at least 32 bytes (256-bit HS256 key)");
+                      @Value("${app.security.jwt.refresh-token-ttl-days:7}") long refreshTtlDays,
+                      @Value("${app.security.require-auth:false}") boolean requireAuth) {
+        String configuredSecret = secret == null ? "" : secret.trim();
+        if (configuredSecret.isBlank() && !requireAuth) {
+            this.key = Keys.secretKeyFor(SignatureAlgorithm.HS256);
+            log.warn("JWT_SECRET is not configured while REQUIRE_AUTH=false; using an ephemeral local-development key");
+        } else {
+            byte[] keyBytes;
+            try {
+                keyBytes = Base64.getDecoder().decode(configuredSecret);
+            } catch (IllegalArgumentException ex) {
+                throw new IllegalStateException("JWT_SECRET must be valid Base64 and decode to at least 32 bytes (256-bit HS256 key)", ex);
+            }
+            if (keyBytes.length < 32) {
+                throw new IllegalStateException("JWT_SECRET must decode to at least 32 bytes (256-bit HS256 key)");
+            }
+            this.key = Keys.hmacShaKeyFor(keyBytes);
         }
-        this.key = Keys.hmacShaKeyFor(keyBytes);
         this.accessTokenTtlMs = accessTtlMinutes * 60_000L;
         this.refreshTokenTtlMs = refreshTtlDays * 86_400_000L;
+    }
+
+    /** Preserves the simple constructor used by unit tests and callers outside Spring. */
+    public JwtService(String secret, long accessTtlMinutes, long refreshTtlDays) {
+        this(secret, accessTtlMinutes, refreshTtlDays, true);
     }
 
     public String generateAccessToken(AppUser user) {

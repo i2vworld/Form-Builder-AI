@@ -11,6 +11,7 @@ import com.generalform.repository.FormExportConfigRepository;
 import com.generalform.repository.FormTemplateRepository;
 import com.generalform.repository.FormSubmissionRepository;
 import com.generalform.repository.FileAttachmentRepository;
+import com.generalform.ticket.TicketRepository;
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.core.type.TypeReference;
 import com.fasterxml.jackson.databind.ObjectMapper;
@@ -35,6 +36,7 @@ public class FormTemplateService {
     private final FormSubmissionRepository submissionRepository;
     private final FileAttachmentRepository fileAttachmentRepository;
     private final FormExportConfigRepository exportConfigRepository;
+    private final TicketRepository ticketRepository;
     private final ObjectMapper objectMapper;
 
     @CacheEvict(cacheNames = CacheConfig.FORMS, allEntries = true)
@@ -101,6 +103,7 @@ public class FormTemplateService {
     public void delete(UUID id) {
         FormTemplate template = repository.findById(id)
             .orElseThrow(() -> new RuntimeException("Form template not found: " + id));
+        ticketRepository.deleteByFormTemplateId(id);
         List<com.generalform.entity.FormSubmission> submissions = submissionRepository.findByFormTemplateIdOrderBySubmittedAtDesc(id);
         for (com.generalform.entity.FormSubmission sub : submissions) {
             fileAttachmentRepository.deleteBySubmissionId(sub.getId());
