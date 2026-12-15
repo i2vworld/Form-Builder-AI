@@ -1,6 +1,7 @@
 package com.generalform.ticket;
 
 import com.generalform.ticket.dto.*;
+import com.generalform.ticket.sla.SlaState;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
@@ -23,8 +24,9 @@ public class TicketController {
             @RequestParam(required = false) UUID submissionId,
             @RequestParam(required = false) TicketStatus status,
             @RequestParam(required = false) TicketPriority priority,
-            @RequestParam(required = false) String search) {
-        return ResponseEntity.ok(service.list(formTemplateId, submissionId, status, priority, search));
+            @RequestParam(required = false) String search,
+            @RequestParam(required = false) SlaState slaStatus) {
+        return ResponseEntity.ok(service.list(formTemplateId, submissionId, status, priority, search, slaStatus));
     }
 
     @PostMapping
@@ -35,6 +37,11 @@ public class TicketController {
     @GetMapping("/{id}")
     public ResponseEntity<TicketResponse> get(@PathVariable UUID id) {
         return ResponseEntity.ok(service.get(id));
+    }
+
+    @PostMapping("/{id}/sla/apply")
+    public ResponseEntity<TicketResponse> applySla(@PathVariable UUID id) {
+        return ResponseEntity.ok(service.applySla(id));
     }
 
     @PutMapping("/{id}")
@@ -50,6 +57,13 @@ public class TicketController {
     @PatchMapping("/{id}/assignment")
     public ResponseEntity<TicketResponse> assign(@PathVariable UUID id, @RequestBody TicketAssignmentRequest request) {
         return ResponseEntity.ok(service.assign(id, request == null ? null : request.getAssignedTo()));
+    }
+
+    @PostMapping("/{id}/escalate")
+    public ResponseEntity<TicketResponse> escalate(
+            @PathVariable UUID id,
+            @Valid @RequestBody TicketEscalationRequest request) {
+        return ResponseEntity.ok(service.escalate(id, request));
     }
 
     @GetMapping("/{id}/comments")

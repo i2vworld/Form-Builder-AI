@@ -2,6 +2,7 @@ package com.generalform.ticket.dto;
 
 import com.generalform.ticket.TicketPriority;
 import com.generalform.ticket.TicketStatus;
+import com.generalform.ticket.sla.SlaState;
 import lombok.*;
 
 import java.time.LocalDateTime;
@@ -23,8 +24,20 @@ public class TicketResponse {
     private String assignedTo;
     private String createdBy;
     private LocalDateTime dueAt;
+    private LocalDateTime firstResponseDueAt;
+    private LocalDateTime firstRespondedAt;
+    private LocalDateTime resolutionDueAt;
     private LocalDateTime resolvedAt;
     private LocalDateTime closedAt;
+    private boolean slaConfigured;
+    private boolean slaEnabled;
+    private SlaState slaStatus;
+    private SlaState firstResponseSlaStatus;
+    private SlaState resolutionSlaStatus;
+    private Long firstResponseRemainingMinutes;
+    private Long resolutionRemainingMinutes;
+    private boolean slaPaused;
+    private Integer slaPausedMinutes;
     private LocalDateTime createdAt;
     private LocalDateTime updatedAt;
 }

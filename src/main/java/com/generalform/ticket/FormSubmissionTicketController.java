@@ -22,7 +22,7 @@ public class FormSubmissionTicketController {
     public ResponseEntity<List<TicketResponse>> list(
             @PathVariable UUID formId,
             @PathVariable UUID submissionId) {
-        return ResponseEntity.ok(service.list(formId, submissionId, null, null, null));
+        return ResponseEntity.ok(service.list(formId, submissionId, null, null, null, null));
     }
 
     @PostMapping
@@ -35,3 +35,4 @@ public class FormSubmissionTicketController {
         return ResponseEntity.status(HttpStatus.CREATED).body(service.create(request));
     }
 }
+
