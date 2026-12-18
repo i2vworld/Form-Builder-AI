@@ -4,6 +4,7 @@ import com.generalform.dto.EsiEmailResult;
 import com.generalform.dto.EmailSendReportDto;
 import com.generalform.entity.EmailSendReport;
 import com.generalform.service.EsiEmailService;
+import com.generalform.service.EmailSendProgressTracker;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
@@ -11,6 +12,7 @@ import org.springframework.web.multipart.MultipartFile;
 
 import java.util.Collections;
 import java.util.List;
+import java.util.Map;
 
 @Slf4j
 @RestController
@@ -26,7 +28,8 @@ public class EsiEmailController {
     @PostMapping("/send-emails")
     public ResponseEntity<EsiEmailResult> sendEmails(
             @RequestParam("excelFile") MultipartFile excelFile,
-            @RequestParam(value = "employeeFiles", required = false) List<MultipartFile> employeeFiles) {
+            @RequestParam(value = "employeeFiles", required = false) List<MultipartFile> employeeFiles,
+            @RequestParam(value = "jobId", required = false) String jobId) {
 
         List<MultipartFile> files = employeeFiles != null ? employeeFiles : Collections.emptyList();
         log.info("[ESI-CONTROLLER] excelFile='{}' ({} bytes), employeeFiles count={}",
@@ -38,7 +41,7 @@ public class EsiEmailController {
         }
 
         try {
-            EsiEmailResult result = esiEmailService.sendEsiEmails(excelFile, files);
+            EsiEmailResult result = esiEmailService.sendEsiEmails(excelFile, files, jobId);
             log.info("[ESI-CONTROLLER] done — total={}, sent={}, failed={}, skipped={}, attached={}",
                     result.getTotalRows(), result.getEmailsSent(), result.getFailed(),
                     result.getSkippedNoEmail(), result.getFilesAttachedCount());
@@ -47,6 +50,12 @@ public class EsiEmailController {
             log.error("[ESI-CONTROLLER] error: {}", e.getMessage(), e);
             return ResponseEntity.internalServerError().build();
         }
+    }
+
+    @GetMapping("/send-progress/{jobId}")
+    public ResponseEntity<Map<String, Object>> getSendProgress(@PathVariable String jobId) {
+        Map<String, Object> snapshot = EmailSendProgressTracker.snapshot(jobId);
+        return snapshot == null ? ResponseEntity.notFound().build() : ResponseEntity.ok(snapshot);
     }
 
     @GetMapping("/send-reports")

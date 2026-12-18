@@ -48,10 +48,12 @@ public class EsiEmailService {
     }
 
     public EsiEmailResult sendEsiEmails(MultipartFile excelFile,
-                                                     List<MultipartFile> employeeFiles) throws Exception {
+                                                     List<MultipartFile> employeeFiles,
+                                                     String jobId) throws Exception {
 
         List<String[]> employees = readExcel(excelFile);
         Map<String, MultipartFile> fileMap = buildFileMap(employeeFiles);
+        EmailSendProgressTracker.Progress progress = EmailSendProgressTracker.start(jobId, employees.size());
 
         int totalRows = employees.size();
         int sent = 0;
@@ -68,6 +70,7 @@ public class EsiEmailService {
 
             if (email == null || email.isBlank()) {
                 skippedNoEmail++;
+                if (progress != null) progress.recordSkipped();
                 details.add(EsiEmailDetail.builder()
                         .employeeId(employeeId)
                         .employeeName(employeeName)
@@ -86,6 +89,7 @@ public class EsiEmailService {
 
                 sendSingleEmail(employeeId, employeeName, mobileNumber, email, employeeFile);
                 sent++;
+                if (progress != null) progress.recordSent();
                 if (attached) filesAttached++;
 
                 details.add(EsiEmailDetail.builder()
@@ -100,6 +104,7 @@ public class EsiEmailService {
                 log.info("[ESI-SERVICE] sent to {} for emp {} — fileAttached={}", email, employeeId, attached);
             } catch (Exception e) {
                 failed++;
+                if (progress != null) progress.recordFailed();
                 log.error("[ESI-SERVICE] FAILED to {} for emp {}: {}", email, employeeId, e.getMessage(), e);
                 details.add(EsiEmailDetail.builder()
                         .employeeId(employeeId)
@@ -113,6 +118,7 @@ public class EsiEmailService {
             }
         }
 
+        if (progress != null) progress.finish();
         EsiEmailResult result = EsiEmailResult.builder()
                 .totalRows(totalRows)
                 .emailsSent(sent)

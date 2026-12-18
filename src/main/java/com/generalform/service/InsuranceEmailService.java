@@ -48,10 +48,12 @@ public class InsuranceEmailService {
     }
 
     public InsuranceEmailResult sendInsuranceEmails(MultipartFile excelFile,
-                                                     List<MultipartFile> employeeFiles) throws Exception {
+                                                     List<MultipartFile> employeeFiles,
+                                                     String jobId) throws Exception {
 
         List<String[]> employees = readExcel(excelFile);
         Map<String, MultipartFile> fileMap = buildFileMap(employeeFiles);
+        EmailSendProgressTracker.Progress progress = EmailSendProgressTracker.start(jobId, employees.size());
 
         int totalRows = employees.size();
         int sent = 0;
@@ -68,6 +70,7 @@ public class InsuranceEmailService {
 
             if (email == null || email.isBlank()) {
                 skippedNoEmail++;
+                if (progress != null) progress.recordSkipped();
                 details.add(InsuranceEmailDetail.builder()
                         .employeeId(employeeId)
                         .employeeName(employeeName)
@@ -86,6 +89,7 @@ public class InsuranceEmailService {
 
                 sendSingleEmail(employeeId, employeeName, mobileNumber, email, employeeFile);
                 sent++;
+                if (progress != null) progress.recordSent();
                 if (attached) filesAttached++;
 
                 details.add(InsuranceEmailDetail.builder()
@@ -100,6 +104,7 @@ public class InsuranceEmailService {
                 log.info("[SERVICE] sent to {} for emp {} — fileAttached={}", email, employeeId, attached);
             } catch (Exception e) {
                 failed++;
+                if (progress != null) progress.recordFailed();
                 log.error("[SERVICE] FAILED to {} for emp {}: {}", email, employeeId, e.getMessage(), e);
                 details.add(InsuranceEmailDetail.builder()
                         .employeeId(employeeId)
@@ -113,6 +118,7 @@ public class InsuranceEmailService {
             }
         }
 
+        if (progress != null) progress.finish();
         InsuranceEmailResult result = InsuranceEmailResult.builder()
                 .totalRows(totalRows)
                 .emailsSent(sent)
