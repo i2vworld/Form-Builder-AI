@@ -245,6 +245,7 @@ public class EsiEmailService {
         ctx.setVariable("mobileNumber", mobileNumber);
         ctx.setVariable("email", email);
         ctx.setVariable("formUrl", formUrl);
+        ctx.setVariable("sendDate", new Date());
         return templateEngine.process("email-esi", ctx);
     }
 
