@@ -68,6 +68,10 @@ spring:
             enable: true
             required: true
           from: ${SMTP_USER:${MAIL_USERNAME:}}
+          # Prevent a hung SMTP connection from blocking a bulk send forever
+          connectiontimeout: ${SMTP_CONNECTION_TIMEOUT:10000}
+          timeout: ${SMTP_TIMEOUT:120000}
+          writetimeout: ${SMTP_WRITE_TIMEOUT:120000}
 
 file:
   storage:
@@ -76,7 +80,7 @@ file:
       dir: ${FILE_STORAGE_DIR:./uploads}
     azure:
       connection-string: ${AZURE_STORAGE_CONNECTION_STRING:}
-      container-name: intern-kyc-docs
+      container-name: ${AZURE_STORAGE_CONTAINER:intern-kyc-docs}
 
 cors:
   allowed-origins: ${CORS_ALLOWED_ORIGINS:http://localhost:5173,http://localhost:3000,https://i2vworld.com,https://i2v-adhyhgbnargpfegb.southindia-01.azurewebsites.net}
@@ -91,7 +95,7 @@ app:
     # Can override via env TEMPLATE_MOUNT_PATH or APP_TEMPLATES_PATH
     path: ${APP_TEMPLATES_PATH:${TEMPLATE_MOUNT_PATH:/home/templates}}
   email:
-    from: ${SMTP_USER:${MAIL_USERNAME:}}
+    from: ${MAIL_FROM:${SMTP_USER:${MAIL_USERNAME:}}}
     subject: Complete Your KYC Form - Missing Fields
     esi-form-url: ${APP_ESI_FORM_URL:https://i2v-adhyhgbnargpfegb.southindia-01.azurewebsites.net/Response/e97e78ec-95f0-407c-96e8-b20d147ca8a8}
   security:

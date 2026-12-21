@@ -1,6 +1,6 @@
 package com.generalform.controller;
 
-import com.generalform.dto.InsuranceEmailResult;
+import com.generalform.dto.EmailJobStartDto;
 import com.generalform.dto.EmailSendReportDto;
 import com.generalform.entity.EmailSendReport;
 import com.generalform.service.InsuranceEmailService;
@@ -26,7 +26,7 @@ public class InsuranceEmailController {
     }
 
     @PostMapping("/send-emails")
-    public ResponseEntity<InsuranceEmailResult> sendEmails(
+    public ResponseEntity<?> sendEmails(
             @RequestParam("excelFile") MultipartFile excelFile,
             @RequestParam(value = "employeeFiles", required = false) List<MultipartFile> employeeFiles,
             @RequestParam(value = "jobId", required = false) String jobId) {
@@ -41,14 +41,13 @@ public class InsuranceEmailController {
         }
 
         try {
-            InsuranceEmailResult result = insuranceEmailService.sendInsuranceEmails(excelFile, files, jobId);
-            log.info("[CONTROLLER] done — total={}, sent={}, failed={}, skipped={}, attached={}",
-                    result.getTotalRows(), result.getEmailsSent(), result.getFailed(),
-                    result.getSkippedNoEmail(), result.getFilesAttachedCount());
-            return ResponseEntity.ok(result);
+            EmailJobStartDto started = insuranceEmailService.startInsuranceEmails(excelFile, files, jobId);
+            log.info("[CONTROLLER] accepted job {} for {} row(s)", started.getJobId(), started.getTotalRows());
+            return ResponseEntity.accepted().body(started);
         } catch (Exception e) {
             log.error("[CONTROLLER] error: {}", e.getMessage(), e);
-            return ResponseEntity.internalServerError().build();
+            return ResponseEntity.internalServerError()
+                    .body(Map.of("message", "Could not start email job: " + e.getMessage()));
         }
     }
 

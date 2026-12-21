@@ -1,5 +1,7 @@
 package com.generalform.service;
 
+import com.generalform.dto.AttachmentFile;
+import com.generalform.dto.EmailJobStartDto;
 import com.generalform.dto.EsiEmailDetail;
 import com.generalform.dto.EsiEmailResult;
 import com.generalform.entity.EmailSendReport;
@@ -9,7 +11,9 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import jakarta.mail.internet.MimeMessage;
 import lombok.extern.slf4j.Slf4j;
 import org.apache.poi.ss.usermodel.*;
+import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.beans.factory.annotation.Value;
+import org.springframework.core.io.ByteArrayResource;
 import org.springframework.core.io.ClassPathResource;
 import org.springframework.mail.javamail.JavaMailSender;
 import org.springframework.mail.javamail.MimeMessageHelper;
@@ -18,8 +22,10 @@ import org.springframework.web.multipart.MultipartFile;
 import org.thymeleaf.TemplateEngine;
 import org.thymeleaf.context.Context;
 
+import java.io.IOException;
 import java.io.InputStream;
 import java.util.*;
+import java.util.concurrent.Executor;
 
 @Slf4j
 @Service
@@ -29,6 +35,7 @@ public class EsiEmailService {
     private final TemplateEngine templateEngine;
     private final EmailSendReportRepository sendReportRepository;
     private final ObjectMapper objectMapper;
+    private final Executor emailJobExecutor;
 
     @Value("${app.email.from:${spring.mail.username:i2v.consulting.helpdesk@gmail.com}}")
     private String fromEmail;
@@ -40,21 +47,66 @@ public class EsiEmailService {
     private String formUrl;
 
     public EsiEmailService(JavaMailSender mailSender, TemplateEngine templateEngine,
-                           EmailSendReportRepository sendReportRepository, ObjectMapper objectMapper) {
+                           EmailSendReportRepository sendReportRepository, ObjectMapper objectMapper,
+                           @Qualifier("emailJobExecutor") Executor emailJobExecutor) {
         this.mailSender = mailSender;
         this.templateEngine = templateEngine;
         this.sendReportRepository = sendReportRepository;
         this.objectMapper = objectMapper;
+        this.emailJobExecutor = emailJobExecutor;
     }
 
-    public EsiEmailResult sendEsiEmails(MultipartFile excelFile,
-                                                     List<MultipartFile> employeeFiles,
-                                                     String jobId) throws Exception {
-
+    /**
+     * Validates the uploads, registers the job for progress polling and starts
+     * the batch in the background so the HTTP request can return immediately.
+     */
+    public EmailJobStartDto startEsiEmails(MultipartFile excelFile,
+                                           List<MultipartFile> employeeFiles,
+                                           String jobId) throws Exception {
         List<String[]> employees = readExcel(excelFile);
-        Map<String, MultipartFile> fileMap = buildFileMap(employeeFiles);
-        EmailSendProgressTracker.Progress progress = EmailSendProgressTracker.start(jobId, employees.size());
+        Map<String, AttachmentFile> fileMap = buildFileMap(employeeFiles);
 
+        String id = (jobId == null || jobId.isBlank()) ? UUID.randomUUID().toString() : jobId;
+        EmailSendProgressTracker.Progress progress = EmailSendProgressTracker.start(id, employees.size());
+
+        try {
+            emailJobExecutor.execute(() -> {
+                try {
+                    if (progress != null) progress.markRunning();
+                    EsiEmailResult result = sendAll(employees, fileMap, progress);
+                    try {
+                        persistSendReport(result);
+                    } catch (Exception persistError) {
+                        log.error("[ESI-SERVICE] job {}: could not save send report: {}", id, persistError.getMessage(), persistError);
+                    }
+                    if (progress != null) progress.finish(result);
+                    log.info("[ESI-SERVICE] job {} finished — total={}, sent={}, failed={}, skipped={}, attached={}",
+                            id, result.getTotalRows(), result.getEmailsSent(), result.getFailed(),
+                            result.getSkippedNoEmail(), result.getFilesAttachedCount());
+                } catch (Exception e) {
+                    log.error("[ESI-SERVICE] job {} failed: {}", id, e.getMessage(), e);
+                    if (progress != null) {
+                        progress.fail(e.getMessage() == null ? "Email job failed" : e.getMessage());
+                    }
+                }
+            });
+        } catch (RuntimeException rejected) {
+            log.error("[ESI-SERVICE] job {} rejected by executor: {}", id, rejected.getMessage());
+            if (progress != null) progress.fail("Server is busy, please retry in a moment.");
+            throw rejected;
+        }
+
+        log.info("[ESI-SERVICE] job {} started in background for {} employee(s)", id, employees.size());
+        return EmailJobStartDto.builder().jobId(id).totalRows(employees.size()).build();
+    }
+
+    public List<EmailSendReport> getSendReports() {
+        return sendReportRepository.findByReportTypeOrderByCreatedAtDesc("ESI");
+    }
+
+    private EsiEmailResult sendAll(List<String[]> employees,
+                                   Map<String, AttachmentFile> fileMap,
+                                   EmailSendProgressTracker.Progress progress) {
         int totalRows = employees.size();
         int sent = 0;
         int failed = 0;
@@ -84,8 +136,8 @@ public class EsiEmailService {
             }
 
             try {
-                MultipartFile employeeFile = findFileForEmployee(employeeId, fileMap);
-                boolean attached = employeeFile != null && !employeeFile.isEmpty();
+                AttachmentFile employeeFile = findFileForEmployee(employeeId, fileMap);
+                boolean attached = employeeFile != null && employeeFile.content().length > 0;
 
                 sendSingleEmail(employeeId, employeeName, mobileNumber, email, employeeFile);
                 sent++;
@@ -118,8 +170,7 @@ public class EsiEmailService {
             }
         }
 
-        if (progress != null) progress.finish();
-        EsiEmailResult result = EsiEmailResult.builder()
+        return EsiEmailResult.builder()
                 .totalRows(totalRows)
                 .emailsSent(sent)
                 .failed(failed)
@@ -127,12 +178,6 @@ public class EsiEmailService {
                 .filesAttachedCount(filesAttached)
                 .details(details)
                 .build();
-        persistSendReport(result);
-        return result;
-    }
-
-    public List<EmailSendReport> getSendReports() {
-        return sendReportRepository.findByReportTypeOrderByCreatedAtDesc("ESI");
     }
 
     private void persistSendReport(EsiEmailResult result) throws JsonProcessingException {
@@ -147,11 +192,11 @@ public class EsiEmailService {
                 .build());
     }
 
-    private MultipartFile findFileForEmployee(String employeeId, Map<String, MultipartFile> fileMap) {
+    private AttachmentFile findFileForEmployee(String employeeId, Map<String, AttachmentFile> fileMap) {
         if (fileMap.isEmpty()) return null;
 
         String normalized = normalizeKey(employeeId);
-        MultipartFile file = fileMap.get(normalized);
+        AttachmentFile file = fileMap.get(normalized);
         if (file != null) return file;
 
         String upper = employeeId.trim().toUpperCase();
@@ -168,8 +213,8 @@ public class EsiEmailService {
         return file;
     }
 
-    private Map<String, MultipartFile> buildFileMap(List<MultipartFile> employeeFiles) {
-        Map<String, MultipartFile> map = new HashMap<>();
+    private Map<String, AttachmentFile> buildFileMap(List<MultipartFile> employeeFiles) throws IOException {
+        Map<String, AttachmentFile> map = new HashMap<>();
 
         if (employeeFiles == null || employeeFiles.isEmpty()) {
             log.warn("[ESI-SERVICE] No employee files provided (list is null or empty)");
@@ -188,7 +233,8 @@ public class EsiEmailService {
 
             String id = name.contains(".") ? name.substring(0, name.lastIndexOf('.')) : name;
             String key = normalizeKey(id);
-            map.put(key, file);
+            String contentType = file.getContentType() == null ? "application/octet-stream" : file.getContentType();
+            map.put(key, new AttachmentFile(name, contentType, file.getBytes()));
 
             log.info("[ESI-SERVICE] file[{}]: '{}' → key '{}' (size={} bytes)", i, name, key, file.getSize());
         }
@@ -203,7 +249,7 @@ public class EsiEmailService {
     }
 
     private void sendSingleEmail(String employeeId, String employeeName, String mobileNumber,
-                                   String email, MultipartFile employeeFile) throws Exception {
+                                   String email, AttachmentFile employeeFile) throws Exception {
         String html = renderEmailHtml(employeeId, employeeName, mobileNumber, email);
         String plainText = renderPlainText(employeeId, employeeName, mobileNumber);
 
@@ -228,9 +274,10 @@ public class EsiEmailService {
             log.warn("[ESI-SERVICE] Failed to embed I2V logo for {}: {}", email, ex.getMessage());
         }
 
-        if (employeeFile != null && !employeeFile.isEmpty()) {
-            helper.addAttachment(employeeFile.getOriginalFilename(), employeeFile);
-            log.info("[ESI-SERVICE] Attached '{}' to email for {}", employeeFile.getOriginalFilename(), email);
+        if (employeeFile != null && employeeFile.content().length > 0) {
+            helper.addAttachment(employeeFile.filename(),
+                    new ByteArrayResource(employeeFile.content()), employeeFile.contentType());
+            log.info("[ESI-SERVICE] Attached '{}' to email for {}", employeeFile.filename(), email);
         } else {
             log.warn("[ESI-SERVICE] No file to attach for {} (emp {})", email, employeeId);
         }

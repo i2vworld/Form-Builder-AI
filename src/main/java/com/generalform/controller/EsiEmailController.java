@@ -1,6 +1,6 @@
 package com.generalform.controller;
 
-import com.generalform.dto.EsiEmailResult;
+import com.generalform.dto.EmailJobStartDto;
 import com.generalform.dto.EmailSendReportDto;
 import com.generalform.entity.EmailSendReport;
 import com.generalform.service.EsiEmailService;
@@ -26,7 +26,7 @@ public class EsiEmailController {
     }
 
     @PostMapping("/send-emails")
-    public ResponseEntity<EsiEmailResult> sendEmails(
+    public ResponseEntity<?> sendEmails(
             @RequestParam("excelFile") MultipartFile excelFile,
             @RequestParam(value = "employeeFiles", required = false) List<MultipartFile> employeeFiles,
             @RequestParam(value = "jobId", required = false) String jobId) {
@@ -41,14 +41,13 @@ public class EsiEmailController {
         }
 
         try {
-            EsiEmailResult result = esiEmailService.sendEsiEmails(excelFile, files, jobId);
-            log.info("[ESI-CONTROLLER] done — total={}, sent={}, failed={}, skipped={}, attached={}",
-                    result.getTotalRows(), result.getEmailsSent(), result.getFailed(),
-                    result.getSkippedNoEmail(), result.getFilesAttachedCount());
-            return ResponseEntity.ok(result);
+            EmailJobStartDto started = esiEmailService.startEsiEmails(excelFile, files, jobId);
+            log.info("[ESI-CONTROLLER] accepted job {} for {} row(s)", started.getJobId(), started.getTotalRows());
+            return ResponseEntity.accepted().body(started);
         } catch (Exception e) {
             log.error("[ESI-CONTROLLER] error: {}", e.getMessage(), e);
-            return ResponseEntity.internalServerError().build();
+            return ResponseEntity.internalServerError()
+                    .body(Map.of("message", "Could not start email job: " + e.getMessage()));
         }
     }
 
