@@ -4,6 +4,7 @@ import com.generalform.repository.FormSubmissionRepository;
 import com.generalform.repository.FormTemplateRepository;
 import com.generalform.security.AppUser;
 import com.generalform.security.Role;
+import com.generalform.security.UserRepository;
 import com.generalform.ticket.dto.TicketCommentRequest;
 import com.generalform.ticket.dto.TicketCommentResponse;
 import com.generalform.ticket.dto.TicketResponse;
@@ -13,12 +14,14 @@ import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.mockito.ArgumentCaptor;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.security.access.AccessDeniedException;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.security.core.context.SecurityContextHolder;
+import org.springframework.web.server.ResponseStatusException;
 
 import java.util.List;
 import java.util.Optional;
@@ -29,6 +32,7 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 @ExtendWith(MockitoExtension.class)
@@ -39,6 +43,7 @@ class TicketServiceAccessTest {
     @Mock private TicketHistoryRepository historyRepository;
     @Mock private FormTemplateRepository formTemplateRepository;
     @Mock private FormSubmissionRepository submissionRepository;
+    @Mock private UserRepository userRepository;
     @Mock private TicketSlaPolicyParser slaPolicyParser;
     @Mock private TicketSlaCalculator slaCalculator;
     @InjectMocks private TicketService service;
@@ -212,6 +217,43 @@ class TicketServiceAccessTest {
 
         assertEquals(1, result.size());
         assertEquals(ticket.getId(), result.get(0).getId());
+    }
+
+    @Test
+    void assignmentToUnknownUserIsRejected() {
+        authenticate(supportStaff);
+        when(ticketRepository.findById(ticket.getId())).thenReturn(Optional.of(ticket));
+        when(userRepository.existsByUsername("ghost")).thenReturn(false);
+        when(userRepository.existsByEmail("ghost")).thenReturn(false);
+
+        assertThrows(ResponseStatusException.class, () -> service.assign(ticket.getId(), "ghost"));
+    }
+
+    @Test
+    void assignmentToKnownUserSucceeds() {
+        authenticate(supportStaff);
+        when(ticketRepository.findById(ticket.getId())).thenReturn(Optional.of(ticket));
+        when(userRepository.existsByUsername("hr@i2vworld.com")).thenReturn(true);
+        when(ticketRepository.save(ticket)).thenReturn(ticket);
+        when(formTemplateRepository.findById(ticket.getFormTemplateId())).thenReturn(Optional.empty());
+
+        TicketResponse response = service.assign(ticket.getId(), "hr@i2vworld.com");
+
+        assertEquals("hr@i2vworld.com", response.getAssignedTo());
+    }
+
+    @Test
+    void anonymousPublicCommentRecordsClaimedAuthorInHistory() {
+        when(ticketRepository.findById(ticket.getId())).thenReturn(Optional.of(ticket));
+        when(formTemplateRepository.findById(ticket.getFormTemplateId())).thenReturn(Optional.empty());
+        when(commentRepository.save(any(TicketComment.class))).thenAnswer((invocation) -> invocation.getArgument(0));
+
+        service.addComment(ticket.getId(),
+            TicketCommentRequest.builder().message("hi").authorName("Employee One").build());
+
+        ArgumentCaptor<TicketHistory> captor = ArgumentCaptor.forClass(TicketHistory.class);
+        verify(historyRepository).save(captor.capture());
+        assertEquals("Employee One", captor.getValue().getActor());
     }
 
     @Test

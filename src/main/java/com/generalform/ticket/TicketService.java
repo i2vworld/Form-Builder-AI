@@ -7,6 +7,7 @@ import com.generalform.entity.FormTemplate;
 import com.generalform.repository.FormSubmissionRepository;
 import com.generalform.repository.FormTemplateRepository;
 import com.generalform.security.AppUser;
+import com.generalform.security.UserRepository;
 import com.generalform.ticket.dto.*;
 import com.generalform.ticket.sla.SlaState;
 import com.generalform.ticket.sla.TicketSlaCalculator;
@@ -41,6 +42,7 @@ public class TicketService {
     private final TicketHistoryRepository historyRepository;
     private final FormTemplateRepository formTemplateRepository;
     private final FormSubmissionRepository submissionRepository;
+    private final UserRepository userRepository;
     private final TicketSlaPolicyParser slaPolicyParser;
     private final TicketSlaCalculator slaCalculator;
     private final ObjectMapper objectMapper = new ObjectMapper();
@@ -247,6 +249,7 @@ public class TicketService {
         String next = trimToNull(assignedTo);
         String old = ticket.getAssignedTo();
         if (Objects.equals(old, next)) return toResponse(ticket, policyFor(ticket), now());
+        requireExistingAssignee(next);
         ticket.setAssignedTo(next);
         ticket = ticketRepository.save(ticket);
         record(ticket.getId(), "ASSIGNMENT_CHANGED", "assignedTo", old, next);
@@ -264,6 +267,7 @@ public class TicketService {
         if (Objects.equals(old, next)) {
             throw new ResponseStatusException(HttpStatus.CONFLICT, "Escalation target must be different from the current owner");
         }
+        requireExistingAssignee(next);
 
         TicketSlaPolicy policy = policyFor(ticket);
         LocalDateTime now = now();
@@ -313,7 +317,7 @@ public class TicketService {
             .internalNote(internalNote)
             .build();
         comment = commentRepository.save(comment);
-        record(id, "COMMENT_ADDED", "internalNote", null, Boolean.toString(comment.isInternalNote()));
+        recordSystem(id, actor, "COMMENT_ADDED", "internalNote", null, Boolean.toString(comment.isInternalNote()));
         maybeRecordFirstResponse(ticket, policy, actor, comment.isInternalNote(), now());
         ticketRepository.save(ticket);
         return toResponse(comment);
@@ -560,6 +564,13 @@ public class TicketService {
         if (authentication == null || isSupportStaff(authentication)) return;
         if (authentication.getPrincipal() instanceof AppUser user && isRequesterTicket(ticket, user)) return;
         throw new AccessDeniedException("You do not have access to this ticket.");
+    }
+
+    private void requireExistingAssignee(String assignedTo) {
+        if (assignedTo == null) return;
+        if (!userRepository.existsByUsername(assignedTo) && !userRepository.existsByEmail(assignedTo)) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Assignee not found: " + assignedTo);
+        }
     }
 
     private static boolean canUseInternalNotes() {
