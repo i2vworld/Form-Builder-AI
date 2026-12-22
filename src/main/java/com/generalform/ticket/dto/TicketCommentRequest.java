@@ -8,4 +8,5 @@ public class TicketCommentRequest {
     @NotBlank
     private String message;
     private boolean internalNote;
+    private String authorName;
 }

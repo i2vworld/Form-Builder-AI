@@ -295,8 +295,12 @@ public class TicketService {
         Ticket ticket = findTicket(id);
         requireTicketAccess(ticket);
         TicketSlaPolicy policy = policyFor(ticket);
-        String actor = currentActor();
         boolean internalNote = request.isInternalNote() && canUseInternalNotes();
+        String actor = currentActor();
+        if (authenticatedUser() == null && !internalNote) {
+            String claimedAuthor = trimToNull(request.getAuthorName());
+            if (claimedAuthor != null) actor = claimedAuthor;
+        }
         TicketComment comment = TicketComment.builder()
             .ticketId(id)
             .author(actor)
