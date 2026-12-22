@@ -59,8 +59,12 @@ public class TicketService {
             tickets = ticketRepository.findAllByOrderByCreatedAtDesc();
         }
         Authentication authentication = authenticatedUser();
-        if (authentication != null && !isSupportStaff(authentication) && authentication.getPrincipal() instanceof AppUser user) {
-            tickets = tickets.stream().filter(ticket -> isRequesterTicket(ticket, user)).toList();
+        if (authentication != null && !isSupportStaff(authentication)) {
+            if (authentication.getPrincipal() instanceof AppUser user) {
+                tickets = tickets.stream().filter(ticket -> isRequesterTicket(ticket, user)).toList();
+            } else {
+                tickets = List.of();
+            }
         }
         String normalizedSearch = search == null ? "" : search.trim().toLowerCase(Locale.ROOT);
         Map<UUID, TicketSlaPolicy> policies = new HashMap<>();
@@ -116,6 +120,13 @@ public class TicketService {
 
         TicketSlaPolicy policy = slaPolicyParser.parse(template.getSchemaJson(), objectMapper);
         TicketPriority priority = request.getPriority() == null ? TicketPriority.MEDIUM : request.getPriority();
+        String requesterName = trimToNull(request.getRequesterName());
+        String requesterEmail = trimToNull(request.getRequesterEmail());
+        Authentication authentication = authenticatedUser();
+        if (authentication != null && !isSupportStaff(authentication) && authentication.getPrincipal() instanceof AppUser user) {
+            requesterName = trimToNull(user.getFullName()) != null ? user.getFullName() : user.getUsername();
+            requesterEmail = trimToNull(user.getEmail()) != null ? user.getEmail() : user.getUsername();
+        }
         String ticketNumber = "TKT-" + UUID.randomUUID().toString().replace("-", "").substring(0, 10).toUpperCase(Locale.ROOT);
         LocalDateTime createdAt = now();
         Ticket ticket = Ticket.builder()
@@ -126,8 +137,8 @@ public class TicketService {
             .description(trimToNull(request.getDescription()))
             .category(trimToNull(request.getCategory()))
             .priority(priority)
-            .requesterName(trimToNull(request.getRequesterName()))
-            .requesterEmail(trimToNull(request.getRequesterEmail()))
+            .requesterName(requesterName)
+            .requesterEmail(requesterEmail)
             .dueAt(request.getDueAt())
             .createdBy(currentActor())
             .build();
