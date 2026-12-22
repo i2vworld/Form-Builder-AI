@@ -207,8 +207,13 @@ public class TicketService {
     }
 
     public TicketResponse changeStatus(UUID id, TicketStatus nextStatus) {
-        requireSupportStaff();
         Ticket ticket = findTicket(id);
+        requireTicketAccess(ticket);
+        Authentication authentication = authenticatedUser();
+        boolean supportStaff = authentication == null || isSupportStaff(authentication);
+        if (!supportStaff && !isReopenRequest(ticket, nextStatus)) {
+            throw new AccessDeniedException("Support staff access required for this action.");
+        }
         TicketSlaPolicy policy = policyFor(ticket);
         TicketStatus current = ticket.getStatus();
         if (current == nextStatus) return toResponse(ticket, policy, now());
@@ -564,6 +569,12 @@ public class TicketService {
 
     private static boolean isRequesterVisibleAction(String action) {
         return "CREATED".equals(action) || "STATUS_CHANGED".equals(action);
+    }
+
+    /** Requesters may only move their own resolved or closed ticket back to OPEN. */
+    private static boolean isReopenRequest(Ticket ticket, TicketStatus nextStatus) {
+        return nextStatus == TicketStatus.OPEN
+            && (ticket.getStatus() == TicketStatus.RESOLVED || ticket.getStatus() == TicketStatus.CLOSED);
     }
 
     private static boolean isRequesterTicket(Ticket ticket, AppUser user) {
