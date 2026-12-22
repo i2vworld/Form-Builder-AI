@@ -6,6 +6,7 @@ import com.generalform.entity.FormSubmission;
 import com.generalform.entity.FormTemplate;
 import com.generalform.repository.FormSubmissionRepository;
 import com.generalform.repository.FormTemplateRepository;
+import com.generalform.security.AppUser;
 import com.generalform.ticket.dto.*;
 import com.generalform.ticket.sla.SlaState;
 import com.generalform.ticket.sla.TicketSlaCalculator;
@@ -15,7 +16,9 @@ import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.http.HttpStatus;
 import org.springframework.scheduling.annotation.Scheduled;
+import org.springframework.security.access.AccessDeniedException;
 import org.springframework.security.core.Authentication;
+import org.springframework.security.core.GrantedAuthority;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -53,6 +56,10 @@ public class TicketService {
         } else {
             tickets = ticketRepository.findAllByOrderByCreatedAtDesc();
         }
+        Authentication authentication = authenticatedUser();
+        if (authentication != null && !isSupportStaff(authentication) && authentication.getPrincipal() instanceof AppUser user) {
+            tickets = tickets.stream().filter(ticket -> isRequesterTicket(ticket, user)).toList();
+        }
         String normalizedSearch = search == null ? "" : search.trim().toLowerCase(Locale.ROOT);
         Map<UUID, TicketSlaPolicy> policies = new HashMap<>();
         LocalDateTime now = now();
@@ -68,11 +75,13 @@ public class TicketService {
     @Transactional(readOnly = true)
     public TicketResponse get(UUID id) {
         Ticket ticket = findTicket(id);
+        requireTicketAccess(ticket);
         return toResponse(ticket, policyFor(ticket), now());
     }
 
     /** Starts SLA for an existing ticket that was created before SLA was enabled on its form. */
     public TicketResponse applySla(UUID id) {
+        requireSupportStaff();
         Ticket ticket = findTicket(id);
         TicketSlaPolicy policy = policyFor(ticket);
         if (!policy.isEnabled()) {
@@ -176,6 +185,7 @@ public class TicketService {
     }
 
     public TicketResponse update(UUID id, TicketUpdateRequest request) {
+        requireSupportStaff();
         Ticket ticket = findTicket(id);
         TicketSlaPolicy policy = policyFor(ticket);
         TicketPriority oldPriority = ticket.getPriority();
@@ -197,6 +207,7 @@ public class TicketService {
     }
 
     public TicketResponse changeStatus(UUID id, TicketStatus nextStatus) {
+        requireSupportStaff();
         Ticket ticket = findTicket(id);
         TicketSlaPolicy policy = policyFor(ticket);
         TicketStatus current = ticket.getStatus();
@@ -226,6 +237,7 @@ public class TicketService {
     }
 
     public TicketResponse assign(UUID id, String assignedTo) {
+        requireSupportStaff();
         Ticket ticket = findTicket(id);
         String next = trimToNull(assignedTo);
         String old = ticket.getAssignedTo();
@@ -237,6 +249,7 @@ public class TicketService {
     }
 
     public TicketResponse escalate(UUID id, TicketEscalationRequest request) {
+        requireSupportStaff();
         Ticket ticket = findTicket(id);
         String next = trimToNull(request == null ? null : request.getAssignedTo());
         if (next == null) {
@@ -270,19 +283,25 @@ public class TicketService {
 
     @Transactional(readOnly = true)
     public List<TicketCommentResponse> comments(UUID id) {
-        ensureExists(id);
-        return commentRepository.findByTicketIdOrderByCreatedAtAsc(id).stream().map(this::toResponse).toList();
+        requireTicketAccess(findTicket(id));
+        boolean canSeeInternal = canUseInternalNotes();
+        return commentRepository.findByTicketIdOrderByCreatedAtAsc(id).stream()
+            .filter(comment -> canSeeInternal || !comment.isInternalNote())
+            .map(this::toResponse)
+            .toList();
     }
 
     public TicketCommentResponse addComment(UUID id, TicketCommentRequest request) {
         Ticket ticket = findTicket(id);
+        requireTicketAccess(ticket);
         TicketSlaPolicy policy = policyFor(ticket);
         String actor = currentActor();
+        boolean internalNote = request.isInternalNote() && canUseInternalNotes();
         TicketComment comment = TicketComment.builder()
             .ticketId(id)
             .author(actor)
             .message(request.getMessage().trim())
-            .internalNote(request.isInternalNote())
+            .internalNote(internalNote)
             .build();
         comment = commentRepository.save(comment);
         record(id, "COMMENT_ADDED", "internalNote", null, Boolean.toString(comment.isInternalNote()));
@@ -293,8 +312,12 @@ public class TicketService {
 
     @Transactional(readOnly = true)
     public List<TicketHistoryResponse> history(UUID id) {
-        ensureExists(id);
-        return historyRepository.findByTicketIdOrderByCreatedAtAsc(id).stream().map(this::toResponse).toList();
+        requireTicketAccess(findTicket(id));
+        boolean fullHistory = canUseInternalNotes();
+        return historyRepository.findByTicketIdOrderByCreatedAtAsc(id).stream()
+            .filter(item -> fullHistory || isRequesterVisibleAction(item.getAction()))
+            .map(this::toResponse)
+            .toList();
     }
 
     public void deleteForForm(UUID formTemplateId) {
@@ -456,12 +479,6 @@ public class TicketService {
             .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Ticket not found: " + id));
     }
 
-    private void ensureExists(UUID id) {
-        if (!ticketRepository.existsById(id)) {
-            throw new ResponseStatusException(HttpStatus.NOT_FOUND, "Ticket not found: " + id);
-        }
-    }
-
     private boolean isAllowedTransition(TicketStatus current, TicketStatus next) {
         return switch (current) {
             case NEW -> next == TicketStatus.OPEN || next == TicketStatus.IN_PROGRESS || next == TicketStatus.CLOSED;
@@ -503,6 +520,64 @@ public class TicketService {
             return authentication.getName();
         }
         return "ANONYMOUS";
+    }
+
+    private static Authentication authenticatedUser() {
+        Authentication authentication = SecurityContextHolder.getContext().getAuthentication();
+        if (authentication == null || !authentication.isAuthenticated()
+                || "anonymousUser".equals(authentication.getPrincipal())) {
+            return null;
+        }
+        return authentication;
+    }
+
+    private static boolean isSupportStaff(Authentication authentication) {
+        return authentication != null && authentication.getAuthorities().stream()
+            .map(GrantedAuthority::getAuthority)
+            .anyMatch(authority -> "ROLE_ADMIN".equals(authority) || "ROLE_ANALYST".equals(authority));
+    }
+
+    /** Staff-only actions stay open in no-auth mode; authenticated requesters are rejected. */
+    private void requireSupportStaff() {
+        Authentication authentication = authenticatedUser();
+        if (authentication != null && !isSupportStaff(authentication)) {
+            throw new AccessDeniedException("Support staff access required for this action.");
+        }
+    }
+
+    /** Requesters may only read and comment on their own tickets; staff and no-auth mode keep full access. */
+    private void requireTicketAccess(Ticket ticket) {
+        Authentication authentication = authenticatedUser();
+        if (authentication == null || isSupportStaff(authentication)) return;
+        if (authentication.getPrincipal() instanceof AppUser user && isRequesterTicket(ticket, user)) return;
+        throw new AccessDeniedException("You do not have access to this ticket.");
+    }
+
+    private static boolean canUseInternalNotes() {
+        Authentication authentication = authenticatedUser();
+        return authentication == null || isSupportStaff(authentication);
+    }
+
+    private static boolean isRequesterVisibleAction(String action) {
+        return "CREATED".equals(action) || "STATUS_CHANGED".equals(action);
+    }
+
+    private static boolean isRequesterTicket(Ticket ticket, AppUser user) {
+        String requesterEmail = normalized(ticket.getRequesterEmail());
+        if (requesterEmail != null && (requesterEmail.equals(normalized(user.getEmail()))
+                || requesterEmail.equals(normalized(user.getUsername())))) {
+            return true;
+        }
+        String requesterName = normalized(ticket.getRequesterName());
+        if (requesterName == null) return false;
+        String fullName = normalized(user.getFullName());
+        String username = normalized(user.getUsername());
+        return (fullName != null && (requesterName.contains(fullName) || fullName.contains(requesterName)))
+            || (username != null && requesterName.contains(username));
+    }
+
+    private static String normalized(String value) {
+        return value == null || value.isBlank() ? null : value.trim().toLowerCase(Locale.ROOT);
     }
 
     private String searchable(Ticket ticket) {
