@@ -568,7 +568,7 @@ public class TicketService {
     }
 
     private static boolean isRequesterVisibleAction(String action) {
-        return "CREATED".equals(action) || "STATUS_CHANGED".equals(action);
+        return "CREATED".equals(action) || "STATUS_CHANGED".equals(action) || "ASSIGNMENT_CHANGED".equals(action);
     }
 
     /** Requesters may only move their own resolved or closed ticket back to OPEN. */
@@ -585,10 +585,15 @@ public class TicketService {
         }
         String requesterName = normalized(ticket.getRequesterName());
         if (requesterName == null) return false;
-        String fullName = normalized(user.getFullName());
-        String username = normalized(user.getUsername());
-        return (fullName != null && (requesterName.contains(fullName) || fullName.contains(requesterName)))
-            || (username != null && requesterName.contains(username));
+        return matchesIdentity(requesterName, normalized(user.getFullName()))
+            || matchesIdentity(requesterName, normalized(user.getUsername()));
+    }
+
+    private static boolean matchesIdentity(String requesterName, String candidate) {
+        if (candidate == null) return false;
+        if (requesterName.equals(candidate)) return true;
+        if (requesterName.length() < 4 || candidate.length() < 4) return false;
+        return requesterName.contains(candidate) || candidate.contains(requesterName);
     }
 
     private static String normalized(String value) {
